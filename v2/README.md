@@ -25,17 +25,39 @@ O comando `start:gateway` inicia cliente e servidor juntos. `--client-only` desl
 
 ## Regras de anomalia
 
-O serviço sinaliza temperatura acima de **35 °C**, umidade abaixo de **30%** ou chuva acima de **40 mm/h**. Ajuste apenas os limites existentes, por exemplo:
+Os limites ficam em `LIMITS`, no arquivo `src/anomaly-service/limits.ts`:
+
+```ts
+export const LIMITS: Limits = {
+  temperature: { max: 35 },
+  humidity: { min: 30 },
+  rainfall: { max: 40 },
+}
+```
+
+Cada grandeza aceita `min`, `max` ou os dois. Uma grandeza sem limite nunca gera alerta. Para alertar sobre o vento, por exemplo, acrescente `wind: { max: 60 },`.
+
+As opções `--max` e `--min` são opcionais e sobrescrevem só as grandezas informadas, sem alterar o código. O teste e2e usa esse recurso para forçar alertas:
 
 ```bash
-pnpm run start:anomaly --port=4100 --temperature-max=36 --humidity-min=35 --rainfall-max=45
+pnpm run start:anomaly --port=4100 --max=temperature:0
 ```
 
 A FOG preserva `plot_address` do registro do gateway enquanto aguarda a resposta gRPC; assim um alerta identifica o talhão mesmo que vários gateways e talhões sejam analisados simultaneamente. A FOG se conecta ao gateway, nunca o contrário. Novas conexões recebem somente registros futuros; não há replay após desconexão.
 
 ## Contratos e máquinas diferentes
 
-As leituras usam o contrato de `src/sensors/protocol.ts`; as classes em `src/sensors/sensors.ts` definem as unidades. O gateway transmite um JSON por linha contendo ID, `plot_address`, horário, quantidade de amostras, médias e unidades. A FOG chama `AnomalyService.Check` definido em `proto/anomalies.proto`; o serviço de médias usa `proto/averages.proto`. Os `.proto` são carregados em tempo de execução, sem geração de código.
+As leituras usam o contrato de `src/sensors/protocol.ts`: um horário e um mapa `measurements` de grandeza para `{ value, unit }`. A lista `SENSORS` em `src/sensors/sensors.ts` define as grandezas, unidades e faixas simuladas.
+
+Para incluir uma nova grandeza, por exemplo vento, acrescente uma linha a `SENSORS`:
+
+```ts
+{ metric: 'wind', unit: 'km/h', min: 0, max: 80, step: 5 },
+```
+
+Gateway, serviço de médias, SQLite e FOG tratam qualquer grandeza sem alteração. Para gerar alertas, acrescente um limite em `LIMITS` (`src/anomaly-service/limits.ts`), como `wind: { max: 60 }`.
+
+O SQLite do gateway guarda uma linha por talhão, janela e grandeza (`metric`, `value`, `unit`, `sample_count`). O gateway transmite cada linha como um JSON por linha à FOG, que chama `AnomalyService.Check` (`proto/anomalies.proto`) para cada média; o serviço de médias usa `proto/averages.proto`, que recebe e devolve mapas por grandeza. Os `.proto` são carregados em tempo de execução por `src/common/grpc.ts`, sem geração de código; o caminho é resolvido com `fileURLToPath` e funciona em Windows, Linux e macOS. Bancos em `data/` criados por versões anteriores usam outro esquema; apague a pasta `data/` antes de executar.
 
 Em máquinas diferentes, instale e compile `v2/` em cada uma. Abra as portas TCP dos talhões (`5001`, `5002`) para o gateway, a porta TCP do gateway (`8080`) para a FOG, a porta gRPC das médias (`4000`) para o gateway e a porta gRPC de anomalias (`4100`) para a FOG. Use endereços completos:
 
