@@ -2,7 +2,7 @@ import { createConnection } from 'node:net'
 import * as grpc from '@grpc/grpc-js'
 import { formatAddress, type Address } from '../common/address.js'
 import { log, logError } from '../common/logger.js'
-import { AnomalyService, check, type AnomalyClient } from '../anomaly-service/service.js'
+import { AnomalyService, check, type AnomalyClient } from '../services/anomaly/service.js'
 import type { AverageRecord } from '../gateway/database.js'
 
 function isRecord(value: unknown): value is AverageRecord {

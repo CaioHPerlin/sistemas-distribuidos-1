@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js'
-import { log, logError } from '../common/logger.js'
+import { log, logError } from '../../common/logger.js'
 import type { Limits } from './limits.js'
 import { AnomalyService, type AnomalyServiceHandlers, type Input, type Output } from './service.js'
 

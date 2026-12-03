@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js'
-import { loadProto } from '../common/grpc.js'
+import { loadProto } from '../../common/grpc.js'
 
 /** Amostras por grandeza, ex.: `{ temperature: [21.3, 21.8], humidity: [60, 61] }`. */
 export type Series = Record<string, number[]>

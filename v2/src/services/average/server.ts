@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js'
-import { log, logError } from '../common/logger.js'
+import { log, logError } from '../../common/logger.js'
 import { AverageService, type AverageServiceHandlers } from './service.js'
 
 function average(values: number[]): number {

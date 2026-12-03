@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js'
-import { loadProto } from '../common/grpc.js'
+import { loadProto } from '../../common/grpc.js'
 
 export interface Input {
   metric: string

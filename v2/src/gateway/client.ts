@@ -7,7 +7,7 @@ import {
   calculate,
   type AverageServiceClient,
   type Series,
-} from '../microservice/service.js'
+} from '../services/average/service.js'
 import { isSensorReading, type SensorReading } from '../sensors/protocol.js'
 import { GatewayDatabase, type MetricAverage } from './database.js'
 

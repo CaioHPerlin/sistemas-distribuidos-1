@@ -7,7 +7,7 @@ Cada talhão é um servidor TCP que envia leituras ao gateway conectado. O gatew
 Requer Node.js 24.15 ou superior. Execute `pnpm install` e `pnpm run build` dentro de `v2/`. Depois, em terminais separados:
 
 ```bash
-pnpm run start:microservice --port=4000
+pnpm run start:average --port=4000
 pnpm run start:anomaly --port=4100
 pnpm run start:plots --port=5001
 pnpm run start:plots --port=5002
@@ -25,7 +25,7 @@ O comando `start:gateway` inicia cliente e servidor juntos. `--client-only` desl
 
 ## Regras de anomalia
 
-Os limites ficam em `LIMITS`, no arquivo `src/anomaly-service/limits.ts`:
+Os limites ficam em `LIMITS`, no arquivo `src/services/anomaly/limits.ts`:
 
 ```ts
 export const LIMITS: Limits = {
@@ -55,7 +55,7 @@ Para incluir uma nova grandeza, por exemplo vento, acrescente uma linha a `SENSO
 { metric: 'wind', unit: 'km/h', min: 0, max: 80, step: 5 },
 ```
 
-Gateway, serviço de médias, SQLite e FOG tratam qualquer grandeza sem alteração. Para gerar alertas, acrescente um limite em `LIMITS` (`src/anomaly-service/limits.ts`), como `wind: { max: 60 }`.
+Gateway, serviço de médias, SQLite e FOG tratam qualquer grandeza sem alteração. Para gerar alertas, acrescente um limite em `LIMITS` (`src/services/anomaly/limits.ts`), como `wind: { max: 60 }`.
 
 O SQLite do gateway guarda uma linha por talhão, janela e grandeza (`metric`, `value`, `unit`, `sample_count`). O gateway transmite cada linha como um JSON por linha à FOG, que chama `AnomalyService.Check` (`proto/anomalies.proto`) para cada média; o serviço de médias usa `proto/averages.proto`, que recebe e devolve mapas por grandeza. Os `.proto` são carregados em tempo de execução por `src/common/grpc.ts`, sem geração de código; o caminho é resolvido com `fileURLToPath` e funciona em Windows, Linux e macOS. Bancos em `data/` criados por versões anteriores usam outro esquema; apague a pasta `data/` antes de executar.
 

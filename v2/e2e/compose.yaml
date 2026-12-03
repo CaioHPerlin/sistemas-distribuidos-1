@@ -25,11 +25,11 @@ services:
 
   average:
     build: ..
-    command: ["node", "dist/microservice/main.js", "--port=4000"]
+    command: ["node", "dist/services/average/main.js", "--port=4000"]
 
   anomaly:
     build: ..
-    command: ["node", "dist/anomaly-service/main.js", "--port=4100", "--max=temperature:0"]
+    command: ["node", "dist/services/anomaly/main.js", "--port=4100", "--max=temperature:0"]
 
   gateway-a:
     build: ..
