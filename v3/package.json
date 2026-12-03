@@ -1,0 +1,38 @@
+{
+  "name": "sistemas-distribuidos-1",
+  "version": "1.0.0",
+  "description": "",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start:plot": "node dist/plot/main.js",
+    "start:gateway": "node dist/gateway/main.js",
+    "start:average": "node dist/services/average/main.js",
+    "start:anomaly": "node dist/services/anomaly/main.js",
+    "start:fog": "node dist/fog/main.js",
+    "format": "prettier --write \"src/**/*.ts\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CaioHPerlin/sistemas-distribuidos-1.git"
+  },
+  "keywords": [],
+  "author": "Caio H Perlin & Caio R Loyer",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/CaioHPerlin/sistemas-distribuidos-1/issues"
+  },
+  "homepage": "https://github.com/CaioHPerlin/sistemas-distribuidos-1#readme",
+  "devDependencies": {
+    "@types/node": "^22.20.4",
+    "prettier": "^3.9.10",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1"
+  }
+}

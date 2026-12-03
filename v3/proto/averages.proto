@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+package averages;
+
+service AverageService {
+  rpc Calculate (CalculateRequest) returns (CalculateResponse);
+}
+
+message Samples {
+  repeated double values = 1;
+}
+
+// Chave = nome da grandeza (temperature, humidity, ...).
+message CalculateRequest {
+  map<string, Samples> series = 1;
+}
+
+message CalculateResponse {
+  map<string, double> averages = 1;
+}
