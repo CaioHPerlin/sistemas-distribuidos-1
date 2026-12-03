@@ -66,13 +66,11 @@ export class GatewayClient {
       if (!first) continue
       try {
         const response = await calculate(this.service, {
-          groups: [
-            readings.map((reading) => reading.temperature),
-            readings.map((reading) => reading.humidity),
-            readings.map((reading) => reading.rainfall),
-          ],
+          temperature: readings.map((reading) => reading.temperature),
+          humidity: readings.map((reading) => reading.humidity),
+          rainfall: readings.map((reading) => reading.rainfall),
         })
-        const [temperature, humidity, rainfall] = response.averages
+        const { temperature, humidity, rainfall } = response
         if (![temperature, humidity, rainfall].every(Number.isFinite)) {
           logError('Gateway', 'Client', label, 'Resposta inválida do serviço de médias')
           continue

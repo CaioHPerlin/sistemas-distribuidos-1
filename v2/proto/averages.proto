@@ -6,14 +6,15 @@ service AverageService {
   rpc Calculate (CalculateRequest) returns (CalculateResponse);
 }
 
-message NumberGroup {
+message Samples {
   repeated double values = 1;
 }
 
+// Chave = nome da grandeza (temperature, humidity, ...).
 message CalculateRequest {
-  repeated NumberGroup groups = 1;
+  map<string, Samples> series = 1;
 }
 
 message CalculateResponse {
-  repeated double averages = 1;
+  map<string, double> averages = 1;
 }

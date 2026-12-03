@@ -9,29 +9,30 @@ function average(values: number[]): number {
 
 const handlers: AverageServiceHandlers = {
   Calculate(call, callback) {
-    const groups = call.request.groups.map((group) => group.values)
+    const series = Object.entries(call.request.series).map(
+      ([metric, samples]) => [metric, samples.values] as const,
+    )
     const valid =
-      groups.length > 0 &&
-      groups.every((values) => values.length > 0 && values.every(Number.isFinite))
+      series.length > 0 &&
+      series.every(([, values]) => values.length > 0 && values.every(Number.isFinite))
 
     if (!valid) {
       callback({
         code: grpc.status.INVALID_ARGUMENT,
-        message: 'groups deve conter ao menos um grupo e cada grupo, números finitos',
+        message: 'series deve conter ao menos uma grandeza e cada uma, números finitos',
       })
       return
     }
 
-    callback(null, { averages: groups.map(average) })
+    callback(null, {
+      averages: Object.fromEntries(series.map(([metric, values]) => [metric, average(values)])),
+    })
   },
 }
 
 export function startAverageServer(port: number): void {
   const server = new grpc.Server()
-  server.addService(
-    AverageService.service,
-    handlers as unknown as grpc.UntypedServiceImplementation,
-  )
+  server.addService(AverageService.service, handlers)
   server.bindAsync(`0.0.0.0:${port}`, grpc.ServerCredentials.createInsecure(), (error) => {
     if (error) {
       logError('AverageService', 'Server', `0.0.0.0:${port}`, error)
