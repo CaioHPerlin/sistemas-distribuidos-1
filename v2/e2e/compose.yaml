@@ -1,27 +1,27 @@
 services:
   plot-a1:
     build: ..
-    command: ["node", "dist/sensors/main.js", "--port=5001", "--interval-ms=300"]
+    command: ["node", "dist/plot/main.js", "--port=5001", "--interval-ms=300"]
 
   plot-a2:
     build: ..
-    command: ["node", "dist/sensors/main.js", "--port=5002", "--interval-ms=300"]
+    command: ["node", "dist/plot/main.js", "--port=5002", "--interval-ms=300"]
 
   plot-a3:
     build: ..
-    command: ["node", "dist/sensors/main.js", "--port=5003", "--interval-ms=300"]
+    command: ["node", "dist/plot/main.js", "--port=5003", "--interval-ms=300"]
 
   plot-b1:
     build: ..
-    command: ["node", "dist/sensors/main.js", "--port=5001", "--interval-ms=300"]
+    command: ["node", "dist/plot/main.js", "--port=5001", "--interval-ms=300"]
 
   plot-b2:
     build: ..
-    command: ["node", "dist/sensors/main.js", "--port=5002", "--interval-ms=300"]
+    command: ["node", "dist/plot/main.js", "--port=5002", "--interval-ms=300"]
 
   plot-b3:
     build: ..
-    command: ["node", "dist/sensors/main.js", "--port=5003", "--interval-ms=300"]
+    command: ["node", "dist/plot/main.js", "--port=5003", "--interval-ms=300"]
 
   average:
     build: ..

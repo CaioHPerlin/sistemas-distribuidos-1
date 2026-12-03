@@ -17,7 +17,7 @@ function main(): void {
     !Number.isInteger(intervalMs) ||
     intervalMs < 100
   ) {
-    console.error('Uso: plots --port=<porta> [--interval-ms=<milissegundos, mínimo 100>]')
+    console.error('Uso: plot --port=<porta> [--interval-ms=<milissegundos, mínimo 100>]')
     process.exitCode = 1
     return
   }

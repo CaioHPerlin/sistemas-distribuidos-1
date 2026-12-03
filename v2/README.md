@@ -9,8 +9,8 @@ Requer Node.js 24.15 ou superior. Execute `pnpm install` e `pnpm run build` dent
 ```bash
 pnpm run start:average --port=4000
 pnpm run start:anomaly --port=4100
-pnpm run start:plots --port=5001
-pnpm run start:plots --port=5002
+pnpm run start:plot --port=5001
+pnpm run start:plot --port=5002
 pnpm run start:gateway --lots=5001,5002 --service=4000 --port=8080 --window-ms=5000 --publish-ms=5000
 pnpm run start:fog --gateways=8080 --anomaly=4100
 ```
@@ -47,7 +47,7 @@ A FOG preserva `plot_address` do registro do gateway enquanto aguarda a resposta
 
 ## Contratos e máquinas diferentes
 
-As leituras usam o contrato de `src/sensors/protocol.ts`: um horário e um mapa `measurements` de grandeza para `{ value, unit }`. A lista `SENSORS` em `src/sensors/sensors.ts` define as grandezas, unidades e faixas simuladas.
+As leituras usam o contrato de `src/plot/protocol.ts`: um horário e um mapa `measurements` de grandeza para `{ value, unit }`. A lista `SENSORS` em `src/plot/sensors.ts` define as grandezas, unidades e faixas simuladas.
 
 Para incluir uma nova grandeza, por exemplo vento, acrescente uma linha a `SENSORS`:
 

@@ -8,7 +8,7 @@ import {
   type AverageServiceClient,
   type Series,
 } from '../services/average/service.js'
-import { isSensorReading, type SensorReading } from '../sensors/protocol.js'
+import { isSensorReading, type SensorReading } from '../plot/protocol.js'
 import { GatewayDatabase, type MetricAverage } from './database.js'
 
 interface TimedReading {

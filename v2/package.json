@@ -7,7 +7,7 @@
   },
   "scripts": {
     "build": "tsc",
-    "start:plots": "node dist/sensors/main.js",
+    "start:plot": "node dist/plot/main.js",
     "start:gateway": "node dist/gateway/main.js",
     "start:average": "node dist/services/average/main.js",
     "start:anomaly": "node dist/services/anomaly/main.js",
