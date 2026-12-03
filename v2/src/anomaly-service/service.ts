@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js'
-import * as protoLoader from '@grpc/proto-loader'
+import { loadProto } from '../common/grpc.js'
 
 export interface Input {
   temperature: number
@@ -30,11 +30,7 @@ interface AnomalyPackage {
   }
 }
 
-const protoPath = new URL('../../proto/anomalies.proto', import.meta.url).pathname
-const definition = protoLoader.loadSync(protoPath, { keepCase: true, defaults: true })
-const loaded = grpc.loadPackageDefinition(definition) as unknown as AnomalyPackage
-
-export const AnomalyService = loaded.anomalies.AnomalyService
+export const AnomalyService = loadProto<AnomalyPackage>('anomalies.proto').anomalies.AnomalyService
 
 export function check(client: AnomalyClient, input: Input): Promise<Output> {
   return new Promise((resolve, reject) => {

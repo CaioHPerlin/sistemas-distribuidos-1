@@ -1,5 +1,5 @@
 import * as grpc from '@grpc/grpc-js'
-import * as protoLoader from '@grpc/proto-loader'
+import { loadProto } from '../common/grpc.js'
 
 export interface Input {
   groups: number[][]
@@ -34,17 +34,7 @@ interface AveragesPackage {
   }
 }
 
-const PROTO_PATH = new URL('../../proto/averages.proto', import.meta.url).pathname
-
-const definition = protoLoader.loadSync(PROTO_PATH, {
-  keepCase: true,
-  longs: String,
-  defaults: true,
-  oneofs: true,
-})
-const loaded = grpc.loadPackageDefinition(definition) as unknown as AveragesPackage
-
-export const AverageService = loaded.averages.AverageService
+export const AverageService = loadProto<AveragesPackage>('averages.proto').averages.AverageService
 
 export function toWire(input: Input): WireRequest {
   return { groups: input.groups.map((values) => ({ values })) }
