@@ -1,4 +1,4 @@
-# Sistemas Distribuídos — versões do projeto
+# Sistemas Distribuídos
 
 Projeto acadêmico de monitoramento de talhões, desenvolvido por Caio H Perlin e Caio R Loyer. Sensores simulados produzem leituras de temperatura, umidade e chuva; gateways solicitam médias a um serviço e armazenam os resultados em SQLite.
 
