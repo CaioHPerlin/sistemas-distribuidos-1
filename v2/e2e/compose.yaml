@@ -36,8 +36,8 @@ services:
     command:
       - node
       - dist/gateway/main.js
-      - --lots=plot-a1:5001,plot-a2:5002,plot-a3:5003
-      - --service=average:4000
+      - --plots=plot-a1:5001,plot-a2:5002,plot-a3:5003
+      - --average=average:4000
       - --port=8080
       - --window-ms=1500
       - --publish-ms=1500
@@ -48,8 +48,8 @@ services:
     command:
       - node
       - dist/gateway/main.js
-      - --lots=plot-b1:5001,plot-b2:5002,plot-b3:5003
-      - --service=average:4000
+      - --plots=plot-b1:5001,plot-b2:5002,plot-b3:5003
+      - --average=average:4000
       - --port=8080
       - --window-ms=1500
       - --publish-ms=1500
