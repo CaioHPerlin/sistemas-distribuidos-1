@@ -36,8 +36,8 @@ export class GatewayDatabase {
     `)
   }
 
-  /** Grava todas as grandezas de uma janela numa única transação. */
-  save(address: string, averages: MetricAverage[]): void {
+  /** Grava todas as grandezas de uma janela numa única transação e devolve as linhas gravadas. */
+  save(address: string, averages: MetricAverage[]): AverageRecord[] {
     const calculatedAt = new Date().toISOString()
     const insert = this.db.prepare(`
       INSERT INTO averages (plot_address, calculated_at, metric, value, unit, sample_count)
@@ -45,10 +45,14 @@ export class GatewayDatabase {
     `)
     this.db.exec('BEGIN')
     try {
-      for (const { metric, value, unit, sample_count } of averages) {
-        insert.run(address, calculatedAt, metric, value, unit, sample_count)
-      }
+      const records = averages.map((average) => {
+        const { metric, value, unit, sample_count } = average
+        const result = insert.run(address, calculatedAt, metric, value, unit, sample_count)
+        const id = Number(result.lastInsertRowid)
+        return { id, plot_address: address, calculated_at: calculatedAt, ...average }
+      })
       this.db.exec('COMMIT')
+      return records
     } catch (error) {
       this.db.exec('ROLLBACK')
       throw error

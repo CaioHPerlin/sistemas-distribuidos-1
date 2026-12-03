@@ -84,10 +84,15 @@ export class GatewayClient {
           unit: units[metric] ?? '',
           sample_count: series[metric]?.length ?? 0,
         }))
-        this.database.save(label, rows)
-
-        const readable = rows.map((row) => `${row.metric}=${row.value}${row.unit}`).join('; ')
-        log('Gateway', 'Client', label, `Médias de ${recent.length} leituras gravadas: ${readable}`)
+        for (const record of this.database.save(label, rows)) {
+          const { id, metric, value, unit, sample_count } = record
+          log(
+            'Gateway',
+            'Client',
+            label,
+            `Média #${id} gravada: ${metric} = ${value}${unit} (${sample_count} amostras)`,
+          )
+        }
       } catch (error) {
         logError('Gateway', 'Client', label, error)
       }
