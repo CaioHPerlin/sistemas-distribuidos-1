@@ -1,22 +1,20 @@
 import { mkdirSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
-import type { SensorUnits } from '../sensors/protocol.js'
 
-export interface Averages {
-  temperature: number
-  humidity: number
-  rainfall: number
+/** Média de uma grandeza numa janela de tempo. */
+export interface MetricAverage {
+  metric: string
+  value: number
+  unit: string
+  sample_count: number
 }
 
-export interface AverageRecord extends Averages {
+/** Linha da tabela `averages`: uma por talhão, janela e grandeza. */
+export interface AverageRecord extends MetricAverage {
   id: number
   plot_address: string
   calculated_at: string
-  sample_count: number
-  temperature_unit: string
-  humidity_unit: string
-  rainfall_unit: string
 }
 
 export class GatewayDatabase {
@@ -30,38 +28,31 @@ export class GatewayDatabase {
         id INTEGER PRIMARY KEY,
         plot_address TEXT NOT NULL,
         calculated_at TEXT NOT NULL,
-        sample_count INTEGER NOT NULL,
-        temperature REAL NOT NULL,
-        temperature_unit TEXT NOT NULL,
-        humidity REAL NOT NULL,
-        humidity_unit TEXT NOT NULL,
-        rainfall REAL NOT NULL,
-        rainfall_unit TEXT NOT NULL
+        metric TEXT NOT NULL,
+        value REAL NOT NULL,
+        unit TEXT NOT NULL,
+        sample_count INTEGER NOT NULL
       )
     `)
   }
 
-  save(address: string, sampleCount: number, averages: Averages, units: SensorUnits): void {
-    this.db
-      .prepare(
-        `
-      INSERT INTO averages
-        (plot_address, calculated_at, sample_count,
-         temperature, temperature_unit, humidity, humidity_unit, rainfall, rainfall_unit)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `,
-      )
-      .run(
-        address,
-        new Date().toISOString(),
-        sampleCount,
-        averages.temperature,
-        units.temperature,
-        averages.humidity,
-        units.humidity,
-        averages.rainfall,
-        units.rainfall,
-      )
+  /** Grava todas as grandezas de uma janela numa única transação. */
+  save(address: string, averages: MetricAverage[]): void {
+    const calculatedAt = new Date().toISOString()
+    const insert = this.db.prepare(`
+      INSERT INTO averages (plot_address, calculated_at, metric, value, unit, sample_count)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `)
+    this.db.exec('BEGIN')
+    try {
+      for (const { metric, value, unit, sample_count } of averages) {
+        insert.run(address, calculatedAt, metric, value, unit, sample_count)
+      }
+      this.db.exec('COMMIT')
+    } catch (error) {
+      this.db.exec('ROLLBACK')
+      throw error
+    }
   }
 
   latestId(): number {

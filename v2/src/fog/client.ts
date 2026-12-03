@@ -1,19 +1,17 @@
 import { createConnection } from 'node:net'
 import * as grpc from '@grpc/grpc-js'
-import { AnomalyService, check, type AnomalyClient } from '../anomaly-service/service.js'
 import { formatAddress, type Address } from '../common/address.js'
 import { log, logError } from '../common/logger.js'
+import { AnomalyService, check, type AnomalyClient } from '../anomaly-service/service.js'
 import type { AverageRecord } from '../gateway/database.js'
 
 function isRecord(value: unknown): value is AverageRecord {
-  if (!value || typeof value !== 'object') return false
-  const record = value as Partial<AverageRecord>
+  const record = value as AverageRecord | null
   return (
-    typeof record.plot_address === 'string' &&
-    Number.isFinite(record.id) &&
-    Number.isFinite(record.temperature) &&
-    Number.isFinite(record.humidity) &&
-    Number.isFinite(record.rainfall)
+    Number.isFinite(record?.id) &&
+    typeof record?.plot_address === 'string' &&
+    typeof record.metric === 'string' &&
+    Number.isFinite(record.value)
   )
 }
 
@@ -35,13 +33,9 @@ export class FogClient {
     socket.on('connect', () => log('Fog', 'Client', label, 'Conectado ao gateway'))
     socket.on('data', (chunk: string) => {
       pending += chunk
-      let newline = pending.indexOf('\n')
-      while (newline >= 0) {
-        const line = pending.slice(0, newline)
-        pending = pending.slice(newline + 1)
-        this.handleRecord(label, line)
-        newline = pending.indexOf('\n')
-      }
+      const lines = pending.split('\n')
+      pending = lines.pop() ?? ''
+      for (const line of lines) this.handleRecord(label, line)
     })
     socket.on('error', (error) => logError('Fog', 'Client', label, error))
     socket.on('close', () => {
@@ -55,8 +49,7 @@ export class FogClient {
     try {
       value = JSON.parse(line)
     } catch {
-      logError('Fog', 'Client', gateway, 'Registro inválido')
-      return
+      value = undefined
     }
     if (!isRecord(value)) {
       logError('Fog', 'Client', gateway, 'Registro inválido')
@@ -66,24 +59,17 @@ export class FogClient {
   }
 
   private async analyze(gateway: string, record: AverageRecord): Promise<void> {
-    const averages = {
-      temperature: record.temperature,
-      humidity: record.humidity,
-      rainfall: record.rainfall,
-    }
-    for (const [metric, value] of Object.entries(averages)) {
-      try {
-        const result = await check(this.anomaly, { metric, value })
-        if (!result.anomalous) continue
-        log(
-          'Fog',
-          'Client',
-          gateway,
-          `Talhão ${record.plot_address}: ${result.reason} (média ${value})`,
-        )
-      } catch (error) {
-        logError('Fog', 'Client', gateway, `Talhão ${record.plot_address}: ${error}`)
-      }
+    try {
+      const result = await check(this.anomaly, { metric: record.metric, value: record.value })
+      if (!result.anomalous) return
+      log(
+        'Fog',
+        'Client',
+        gateway,
+        `Talhão ${record.plot_address}: ${result.reason} (média ${record.value}${record.unit})`,
+      )
+    } catch (error) {
+      logError('Fog', 'Client', gateway, `Talhão ${record.plot_address}: ${error}`)
     }
   }
 }

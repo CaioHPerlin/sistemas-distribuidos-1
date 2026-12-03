@@ -4,7 +4,7 @@ import { formatAddress, type Address } from '../common/address.js'
 import { log, logError } from '../common/logger.js'
 import { AverageService, calculate, type AverageServiceClient } from '../microservice/service.js'
 import { isSensorReading, type SensorReading } from '../sensors/protocol.js'
-import { GatewayDatabase, type Averages } from './database.js'
+import { GatewayDatabase, type MetricAverage } from './database.js'
 
 interface TimedReading {
   at: number
@@ -65,23 +65,27 @@ export class GatewayClient {
       const first = readings[0]
       if (!first) continue
       try {
-        const response = await calculate(this.service, {
+        const averages = await calculate(this.service, {
           temperature: readings.map((reading) => reading.temperature),
           humidity: readings.map((reading) => reading.humidity),
           rainfall: readings.map((reading) => reading.rainfall),
         })
-        const { temperature, humidity, rainfall } = response
-        if (![temperature, humidity, rainfall].every(Number.isFinite)) {
-          logError('Gateway', 'Client', label, 'Resposta inválida do serviço de médias')
-          continue
-        }
-        const averages: Averages = {
-          temperature: temperature as number,
-          humidity: humidity as number,
-          rainfall: rainfall as number,
-        }
-        this.database.save(label, readings.length, averages, first.units)
-        log('Gateway', 'Client', label, `Médias de ${readings.length} leituras gravadas`)
+        const units: Record<string, string> = { ...first.units }
+        const rows: MetricAverage[] = Object.entries(averages).map(([metric, value]) => ({
+          metric,
+          value,
+          unit: units[metric] ?? '',
+          sample_count: readings.length,
+        }))
+        this.database.save(label, rows)
+
+        const readable = rows.map((row) => `${row.metric}=${row.value}${row.unit}`).join('; ')
+        log(
+          'Gateway',
+          'Client',
+          label,
+          `Médias de ${readings.length} leituras gravadas: ${readable}`,
+        )
       } catch (error) {
         logError('Gateway', 'Client', label, error)
       }
