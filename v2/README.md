@@ -2,6 +2,18 @@
 
 Cada talhão é um servidor TCP que envia leituras ao gateway conectado. O gateway é cliente dos talhões e do serviço gRPC de médias; grava as médias em seu SQLite e também é servidor TCP para a FOG. A FOG inicia conexões aos gateways, recebe novas médias e chama o serviço gRPC de anomalias. Um alerta informa o endereço do gateway **e** o endereço completo do talhão.
 
+## Componentes e nomes
+
+Cada componente usa o mesmo nome na pasta, no script, na flag que aponta para ele e nos logs:
+
+| Componente | Pasta | Script | Flag que aponta para ele | Log |
+| --- | --- | --- | --- | --- |
+| Talhão | `src/plot` | `start:plot` | `--plots` (gateway) | `Plot` |
+| Gateway | `src/gateway` | `start:gateway` | `--gateways` (FOG) | `Gateway` |
+| Serviço de médias | `src/services/average` | `start:average` | `--average` (gateway) | `AverageService` |
+| Serviço de anomalias | `src/services/anomaly` | `start:anomaly` | `--anomaly` (FOG) | `AnomalyService` |
+| FOG | `src/fog` | `start:fog` | — | `Fog` |
+
 ## Executar localmente
 
 Requer Node.js 24.15 ou superior. Execute `pnpm install` e `pnpm run build` dentro de `v2/`. Depois, em terminais separados:
@@ -69,4 +81,10 @@ pnpm run start:gateway --plots=192.168.1.21:5001,192.168.1.22:5002 --average=192
 pnpm run start:fog --gateways=192.168.1.40:8080 --anomaly=192.168.1.50:4100
 ```
 
-Os logs seguem `[Módulo::Client|Server][endereço] Mensagem`. Cada processo escreve em seu próprio stdout, mas todos usam o mesmo formatador. Como na v1, o fluxo dos sensores usa JSON diretamente por evento `data` para manter o exemplo acadêmico simples; o fluxo contínuo gateway–FOG usa linhas para delimitar mensagens TCP corretamente.
+Os logs seguem `[Módulo::Client|Server][endereço] Mensagem`. Cada processo escreve em seu próprio stdout, mas todos usam o mesmo formatador. O gateway registra cada média gravada no SQLite com o `id` da linha, a grandeza, o valor e a quantidade de amostras:
+
+```
+[Gateway::Client][127.0.0.1:5001] Média #15 gravada: rainfall = 19.27mm/h (5 amostras)
+```
+
+ Como na v1, o fluxo dos sensores usa JSON diretamente por evento `data` para manter o exemplo acadêmico simples; o fluxo contínuo gateway–FOG usa linhas para delimitar mensagens TCP corretamente.
