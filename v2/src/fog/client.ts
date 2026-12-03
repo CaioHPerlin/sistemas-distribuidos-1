@@ -6,13 +6,9 @@ import {
   type AnomalyClient,
   type Output,
 } from '../anomaly-service/service.js'
+import { formatAddress, type Address } from '../common/address.js'
 import { log, logError } from '../common/logger.js'
 import type { AverageRecord } from '../gateway/database.js'
-
-export interface Address {
-  host: string
-  port: number
-}
 
 function isRecord(value: unknown): value is AverageRecord {
   if (!value || typeof value !== 'object') return false
@@ -39,13 +35,13 @@ export class FogClient {
 
   constructor(anomalyAddress: Address) {
     this.anomaly = new AnomalyService(
-      `${anomalyAddress.host}:${anomalyAddress.port}`,
+      formatAddress(anomalyAddress),
       grpc.credentials.createInsecure(),
     )
   }
 
   connectToGateway(address: Address): void {
-    const label = `${address.host}:${address.port}`
+    const label = formatAddress(address)
     const socket = createConnection(address)
     let pending = ''
     socket.setEncoding('utf8')

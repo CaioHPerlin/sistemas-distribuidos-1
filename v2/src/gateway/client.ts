@@ -1,14 +1,10 @@
 import { createConnection } from 'node:net'
 import * as grpc from '@grpc/grpc-js'
+import { formatAddress, type Address } from '../common/address.js'
 import { log, logError } from '../common/logger.js'
 import { AverageService, calculate, type AverageServiceClient } from '../microservice/service.js'
 import { isSensorReading, type SensorReading } from '../sensors/protocol.js'
 import { GatewayDatabase, type Averages } from './database.js'
-
-export interface Address {
-  host: string
-  port: number
-}
 
 interface TimedReading {
   at: number
@@ -26,14 +22,14 @@ export class GatewayClient {
     publishMs: number,
   ) {
     this.service = new AverageService(
-      `${serviceAddress.host}:${serviceAddress.port}`,
+      formatAddress(serviceAddress),
       grpc.credentials.createInsecure(),
     )
     setInterval(() => void this.publish(), publishMs)
   }
 
   connectToPlot(address: Address): void {
-    const label = `${address.host}:${address.port}`
+    const label = formatAddress(address)
     const socket = createConnection(address)
     socket.on('connect', () => log('Gateway', 'Client', label, 'Conectado ao talhão'))
     socket.on('data', (data: Buffer) => {
