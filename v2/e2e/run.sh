@@ -18,7 +18,7 @@ for attempt in {1..45}; do
   for group in a b; do
     for plot in 1 2 3; do
       address="plot-${group}${plot}:500${plot}"
-      if ! grep -Fq "[Fog::Client][gateway-${group}:8080] Talhão ${address}: temperatura alta" <<< "$fog_logs"; then
+      if ! grep -Fq "[Fog::Client][gateway-${group}:8080] Talhão ${address}: temperature acima de 0" <<< "$fog_logs"; then
         missing_alerts=$((missing_alerts + 1))
       fi
     done

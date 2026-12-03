@@ -1,11 +1,6 @@
 import { createConnection } from 'node:net'
 import * as grpc from '@grpc/grpc-js'
-import {
-  AnomalyService,
-  check,
-  type AnomalyClient,
-  type Output,
-} from '../anomaly-service/service.js'
+import { AnomalyService, check, type AnomalyClient } from '../anomaly-service/service.js'
 import { formatAddress, type Address } from '../common/address.js'
 import { log, logError } from '../common/logger.js'
 import type { AverageRecord } from '../gateway/database.js'
@@ -20,14 +15,6 @@ function isRecord(value: unknown): value is AverageRecord {
     Number.isFinite(record.humidity) &&
     Number.isFinite(record.rainfall)
   )
-}
-
-function describe(result: Output): string[] {
-  const anomalies: string[] = []
-  if (result.high_temperature) anomalies.push('temperatura alta')
-  if (result.low_humidity) anomalies.push('umidade baixa')
-  if (result.heavy_rainfall) anomalies.push('chuva forte')
-  return anomalies
 }
 
 export class FogClient {
@@ -79,17 +66,24 @@ export class FogClient {
   }
 
   private async analyze(gateway: string, record: AverageRecord): Promise<void> {
-    try {
-      const result = await check(this.anomaly, {
-        temperature: record.temperature,
-        humidity: record.humidity,
-        rainfall: record.rainfall,
-      })
-      const anomalies = describe(result)
-      if (anomalies.length === 0) return
-      log('Fog', 'Client', gateway, `Talhão ${record.plot_address}: ${anomalies.join(', ')}`)
-    } catch (error) {
-      logError('Fog', 'Client', gateway, `Talhão ${record.plot_address}: ${error}`)
+    const averages = {
+      temperature: record.temperature,
+      humidity: record.humidity,
+      rainfall: record.rainfall,
+    }
+    for (const [metric, value] of Object.entries(averages)) {
+      try {
+        const result = await check(this.anomaly, { metric, value })
+        if (!result.anomalous) continue
+        log(
+          'Fog',
+          'Client',
+          gateway,
+          `Talhão ${record.plot_address}: ${result.reason} (média ${value})`,
+        )
+      } catch (error) {
+        logError('Fog', 'Client', gateway, `Talhão ${record.plot_address}: ${error}`)
+      }
     }
   }
 }

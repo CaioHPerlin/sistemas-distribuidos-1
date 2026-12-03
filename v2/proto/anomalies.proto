@@ -6,14 +6,13 @@ service AnomalyService {
   rpc Check (CheckRequest) returns (CheckResponse);
 }
 
+// Uma média de uma grandeza (temperature, humidity, ...).
 message CheckRequest {
-  double temperature = 1;
-  double humidity = 2;
-  double rainfall = 3;
+  string metric = 1;
+  double value = 2;
 }
 
 message CheckResponse {
-  bool high_temperature = 1;
-  bool low_humidity = 2;
-  bool heavy_rainfall = 3;
+  bool anomalous = 1;
+  string reason = 2;
 }
