@@ -1,12 +1,10 @@
 import { createServer, type Socket } from 'node:net'
 import { log, logError } from '../common/logger.js'
-import { HumiditySensor, RainGaugeSensor, TemperatureSensor } from './sensors.js'
+import { SENSORS, Sensor } from './sensors.js'
 import type { SensorReading } from './protocol.js'
 
 export function startPlotServer(port: number, intervalMs: number): void {
-  const temperature = new TemperatureSensor()
-  const humidity = new HumiditySensor()
-  const rainfall = new RainGaugeSensor()
+  const sensors = SENSORS.map((spec) => new Sensor(spec))
   let client: Socket | undefined
 
   const server = createServer((socket) => {
@@ -34,14 +32,12 @@ export function startPlotServer(port: number, intervalMs: number): void {
 
       const reading: SensorReading = {
         timestamp: new Date().toISOString(),
-        temperature: temperature.read(),
-        humidity: humidity.read(),
-        rainfall: rainfall.read(),
-        units: {
-          temperature: temperature.unit,
-          humidity: humidity.unit,
-          rainfall: rainfall.unit,
-        },
+        measurements: Object.fromEntries(
+          sensors.map((sensor) => [
+            sensor.spec.metric,
+            { value: sensor.read(), unit: sensor.spec.unit },
+          ]),
+        ),
       }
       client.write(JSON.stringify(reading))
     }, intervalMs)

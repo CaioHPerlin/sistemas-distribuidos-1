@@ -2,7 +2,12 @@ import { createConnection } from 'node:net'
 import * as grpc from '@grpc/grpc-js'
 import { formatAddress, type Address } from '../common/address.js'
 import { log, logError } from '../common/logger.js'
-import { AverageService, calculate, type AverageServiceClient } from '../microservice/service.js'
+import {
+  AverageService,
+  calculate,
+  type AverageServiceClient,
+  type Series,
+} from '../microservice/service.js'
 import { isSensorReading, type SensorReading } from '../sensors/protocol.js'
 import { GatewayDatabase, type MetricAverage } from './database.js'
 
@@ -37,14 +42,13 @@ export class GatewayClient {
       try {
         value = JSON.parse(data.toString('utf8'))
       } catch {
-        logError('Gateway', 'Client', label, 'Leitura inválida')
-        return
+        value = undefined
       }
       if (!isSensorReading(value)) {
         logError('Gateway', 'Client', label, 'Leitura inválida')
         return
       }
-      const readings = this.readings.get(label) || []
+      const readings = this.readings.get(label) ?? []
       readings.push({ at: Date.now(), value })
       this.readings.set(label, readings)
     })
@@ -61,31 +65,29 @@ export class GatewayClient {
       const recent = entries.filter((entry) => entry.at >= cutoff)
       this.readings.set(label, recent)
       if (recent.length === 0) continue
-      const readings = recent.map((entry) => entry.value)
-      const first = readings[0]
-      if (!first) continue
+
+      // Agrupa as amostras por grandeza, seja qual for o conjunto enviado pelo talhão.
+      const series: Series = {}
+      const units: Record<string, string> = {}
+      for (const { value: reading } of recent) {
+        for (const [metric, { value, unit }] of Object.entries(reading.measurements)) {
+          ;(series[metric] ??= []).push(value)
+          units[metric] = unit
+        }
+      }
+
       try {
-        const averages = await calculate(this.service, {
-          temperature: readings.map((reading) => reading.temperature),
-          humidity: readings.map((reading) => reading.humidity),
-          rainfall: readings.map((reading) => reading.rainfall),
-        })
-        const units: Record<string, string> = { ...first.units }
+        const averages = await calculate(this.service, series)
         const rows: MetricAverage[] = Object.entries(averages).map(([metric, value]) => ({
           metric,
           value,
           unit: units[metric] ?? '',
-          sample_count: readings.length,
+          sample_count: series[metric]?.length ?? 0,
         }))
         this.database.save(label, rows)
 
         const readable = rows.map((row) => `${row.metric}=${row.value}${row.unit}`).join('; ')
-        log(
-          'Gateway',
-          'Client',
-          label,
-          `Médias de ${readings.length} leituras gravadas: ${readable}`,
-        )
+        log('Gateway', 'Client', label, `Médias de ${recent.length} leituras gravadas: ${readable}`)
       } catch (error) {
         logError('Gateway', 'Client', label, error)
       }

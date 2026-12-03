@@ -1,45 +1,33 @@
-/** Valor simulado que oscila dentro de uma faixa. */
-export abstract class Sensor {
-  abstract readonly unit: string
+/** Descrição de um sensor simulado: nome da grandeza, unidade e faixa de oscilação. */
+export interface SensorSpec {
+  metric: string
+  unit: string
+  min: number
+  max: number
+  step: number
+}
+
+/**
+ * Sensores de cada talhão. Para uma nova grandeza, basta acrescentar uma linha:
+ * gateway, serviço de médias, banco e FOG tratam qualquer `metric` sem alteração.
+ */
+export const SENSORS: SensorSpec[] = [
+  { metric: 'temperature', unit: '°C', min: 10, max: 40, step: 0.5 },
+  { metric: 'humidity', unit: '%', min: 20, max: 100, step: 1 },
+  { metric: 'rainfall', unit: 'mm/h', min: 0, max: 50, step: 3 },
+]
+
+/** Valor simulado que oscila dentro da faixa do `SensorSpec`. */
+export class Sensor {
   private value: number
 
-  protected constructor(
-    private readonly min: number,
-    private readonly max: number,
-    private readonly step: number,
-  ) {
-    this.value = min + Math.random() * (max - min)
+  constructor(readonly spec: SensorSpec) {
+    this.value = spec.min + Math.random() * (spec.max - spec.min)
   }
 
   read(): number {
-    this.value = Math.min(
-      this.max,
-      Math.max(this.min, this.value + (Math.random() * 2 - 1) * this.step),
-    )
+    const { min, max, step } = this.spec
+    this.value = Math.min(max, Math.max(min, this.value + (Math.random() * 2 - 1) * step))
     return Number(this.value.toFixed(2))
-  }
-}
-
-export class TemperatureSensor extends Sensor {
-  readonly unit = '°C'
-
-  constructor() {
-    super(10, 40, 0.5)
-  }
-}
-
-export class HumiditySensor extends Sensor {
-  readonly unit = '%'
-
-  constructor() {
-    super(20, 100, 1)
-  }
-}
-
-export class RainGaugeSensor extends Sensor {
-  readonly unit = 'mm/h'
-
-  constructor() {
-    super(0, 50, 3)
   }
 }
