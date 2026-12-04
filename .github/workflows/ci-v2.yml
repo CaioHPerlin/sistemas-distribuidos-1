@@ -1,0 +1,28 @@
+# Roda só quando algo em v2/ (ou nos próprios workflows) muda.
+name: CI v2
+
+on:
+  push:
+    paths:
+      - 'v2/**'
+      - '.github/workflows/build.yml'
+      - '.github/workflows/ci-v2.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'v2/**'
+      - '.github/workflows/build.yml'
+      - '.github/workflows/ci-v2.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    with:
+      version: v2
