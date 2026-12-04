@@ -27,9 +27,14 @@ services:
     build: ..
     command: ["node", "dist/services/average/main.js", "--port=4000"]
 
+  actuator:
+    build: ..
+    command: ["node", "dist/services/actuator/main.js", "--port=4200"]
+
   anomaly:
     build: ..
-    command: ["node", "dist/services/anomaly/main.js", "--port=4100", "--max=temperature:0"]
+    command: ["node", "dist/services/anomaly/main.js", "--port=4100", "--max=temperature:0", "--actuator=actuator:4200"]
+    depends_on: [actuator]
 
   gateway-a:
     build: ..
