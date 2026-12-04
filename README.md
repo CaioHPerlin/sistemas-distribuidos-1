@@ -14,7 +14,7 @@ Cada versão possui seu próprio código-fonte, `package.json`, arquivos de lock
 
 ## Executar uma versão
 
-É necessário Node.js 24.15 ou superior. Entre na pasta da versão desejada antes de instalar dependências, compilar ou iniciar os processos:
+É necessário Node.js 22.13 ou superior. Entre na pasta da versão desejada antes de instalar dependências, compilar ou iniciar os processos:
 
 ```bash
 cd v1 # ou: cd v2, cd v3
