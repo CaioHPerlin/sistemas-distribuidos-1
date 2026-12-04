@@ -1,0 +1,19 @@
+syntax = "proto3";
+
+package actuators;
+
+// Atuadores "burros": aplicam o estado pedido e confirmam. Não conhecem regras.
+service ActuatorService {
+  rpc Set (SetRequest) returns (SetResponse);
+}
+
+message SetRequest {
+  string plot_address = 1; // talhão onde fica o dispositivo
+  string device = 2;       // ex.: irrigation, ventilation
+  bool on = 3;
+}
+
+message SetResponse {
+  bool on = 1;      // estado após o comando
+  bool changed = 2; // false se o dispositivo já estava nesse estado
+}
