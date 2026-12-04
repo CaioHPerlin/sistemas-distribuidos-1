@@ -36,9 +36,9 @@ interface ActuatorPackage {
 export const ActuatorService =
   loadProto<ActuatorPackage>('actuators.proto').actuators.ActuatorService
 
-export function set(client: ActuatorClient, command: Command): Promise<Ack> {
+export function set(client: ActuatorClient, command: Command, timeoutMs = 5_000): Promise<Ack> {
   return new Promise((resolve, reject) => {
-    client.Set(command, { deadline: Date.now() + 5_000 }, (error, response) => {
+    client.Set(command, { deadline: Date.now() + timeoutMs }, (error, response) => {
       if (error || !response) return reject(error ?? new Error('resposta vazia'))
       resolve(response)
     })

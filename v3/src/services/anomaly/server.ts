@@ -14,8 +14,11 @@ export function startAnomalyServer(port: number, limits: Limits, actuatorAddress
   // Estado conhecido de cada dispositivo. Chave: `<talhão>|<dispositivo>`.
   const devices = new Map<string, boolean>()
 
-  /** Decide o estado do dispositivo da regra e, se preciso, comanda o atuador. */
-  function react(plot: string, metric: string, value: number): string[] {
+  /**
+   * Decide o estado do dispositivo da regra e, se preciso, comanda o atuador.
+   * Espera a confirmação por até 1 s e devolve só as ações confirmadas.
+   */
+  async function react(plot: string, metric: string, value: number): Promise<string[]> {
     const limit = limits[metric]
     if (!actuator || !limit?.device || !plot) return []
     const { device } = limit
@@ -27,12 +30,14 @@ export function startAnomalyServer(port: number, limits: Limits, actuatorAddress
     // sincronizar o atuador (ex.: após reiniciar este serviço).
     if (known !== undefined && next === current) return []
 
-    devices.set(key, next)
-    // Não espera o atuador: a resposta à FOG não depende dele.
-    set(actuator, { plot_address: plot, device, on: next }).catch((error) => {
+    devices.set(key, next) // evita comandos repetidos enquanto aguarda a confirmação
+    try {
+      await set(actuator, { plot_address: plot, device, on: next }, 1_000)
+    } catch (error) {
       devices.delete(key) // tenta de novo na próxima média
       logError('AnomalyService', 'Client', formatAddress(actuatorAddress!), error)
-    })
+      return []
+    }
     if (next === current) return []
     const action = `${device}:${next ? 'on' : 'off'}`
     log('AnomalyService', 'Server', address, `Talhão ${plot}: ${action} (${metric} = ${value})`)
@@ -47,7 +52,9 @@ export function startAnomalyServer(port: number, limits: Limits, actuatorAddress
         return
       }
       const result = detect(metric, value, limits[metric])
-      callback(null, { ...result, actions: react(plot_address, metric, value) })
+      void react(plot_address, metric, value).then((actions) =>
+        callback(null, { ...result, actions }),
+      )
     },
   }
 
