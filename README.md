@@ -49,3 +49,9 @@ Consulte o README de cada versão para parâmetros e exemplos em máquinas difer
 Dependências (`node_modules/`), arquivos compilados (`dist/`) e dados locais (`data/`) pertencem a cada versão e continuam ignorados pelo Git. Os arquivos locais já existentes, incluindo os cenários Docker, relatórios, bancos e documentos dos achados em `data/network-scenario/`, foram preservados em `v1/` e copiados para `v2/`. Os registros históricos mantêm os caminhos e comandos capturados na ocasião; para executar novamente, use os caminhos dentro da versão escolhida.
 
 As configurações de ferramentas do ambiente permanecem na raiz, junto ao diretório Git. Não é necessário criar outro repositório dentro de cada versão.
+
+## Adicionar usuário ao grupo docker no linux mint do laboratório
+
+```bash
+sudo gpasswd -a $USER docker
+```
