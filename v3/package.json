@@ -1,0 +1,40 @@
+{
+  "name": "sistemas-distribuidos-1",
+  "version": "1.0.0",
+  "description": "",
+  "engines": {
+    "node": ">=24.15.0"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start:plots": "node dist/sensors/main.js",
+    "start:gateway": "node dist/gateway/main.js",
+    "start:microservice": "node dist/microservice/main.js",
+    "start:anomaly": "node dist/anomaly-service/main.js",
+    "start:fog": "node dist/fog/main.js",
+    "start:ingest": "node dist/cloud-ingest/main.js",
+    "format": "prettier --write \"src/**/*.ts\""
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CaioHPerlin/sistemas-distribuidos-1.git"
+  },
+  "keywords": [],
+  "author": "Caio H Perlin & Caio R Loyer",
+  "license": "ISC",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/CaioHPerlin/sistemas-distribuidos-1/issues"
+  },
+  "homepage": "https://github.com/CaioHPerlin/sistemas-distribuidos-1#readme",
+  "devDependencies": {
+    "@types/node": "^22.20.4",
+    "prettier": "^3.9.10",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+    "@kafkats/client": "^0.13.0"
+  }
+}
