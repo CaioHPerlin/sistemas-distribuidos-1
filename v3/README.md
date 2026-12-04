@@ -44,7 +44,7 @@ Cada componente usa o mesmo nome na pasta, no script, na flag que aponta para el
 
 ## Executar localmente
 
-Requer Node.js 22 ou superior. Execute `pnpm install` e `pnpm run build` dentro de `v3/`. Depois, em terminais separados:
+Requer Node.js 22.13 ou superior. Execute `pnpm install` e `pnpm run build` dentro de `v3/`. Depois, em terminais separados:
 
 ```bash
 pnpm run start:average --port=4000

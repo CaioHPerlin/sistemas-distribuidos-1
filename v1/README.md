@@ -6,7 +6,7 @@ Cada talhão é um servidor TCP com três sensores: temperatura, umidade e chuva
 
 ## Executar
 
-Requer Node.js 24.15 ou superior. Em terminais separados:
+Requer Node.js 22.13 ou superior. Em terminais separados:
 
 ```bash
 npm install

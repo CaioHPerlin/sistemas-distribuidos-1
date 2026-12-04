@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and format (${{ matrix.version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        version: [v1, v2, v3]
+    defaults:
+      run:
+        working-directory: ${{ matrix.version }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 22 é a versão que precisamos suportar. O cache do npm (~/.npm) é
+      # salvo por versão do projeto, com chave no hash do package-lock.json.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ matrix.version }}/package-lock.json
+
+      # Falha se package-lock.json estiver fora de sincronia com package.json.
+      - run: npm ci --no-audit --no-fund
+
+      - run: npm run build
+
+      - run: npx prettier --check "src/**/*.ts"
