@@ -59,17 +59,26 @@ export class FogClient {
   }
 
   private async analyze(gateway: string, record: AverageRecord): Promise<void> {
+    const plot = record.plot_address
     try {
-      const result = await check(this.anomaly, { metric: record.metric, value: record.value })
-      if (!result.anomalous) return
-      log(
-        'Fog',
-        'Client',
-        gateway,
-        `Talhão ${record.plot_address}: ${result.reason} (média ${record.value}${record.unit})`,
-      )
+      const result = await check(this.anomaly, {
+        plot_address: plot,
+        metric: record.metric,
+        value: record.value,
+      })
+      if (result.anomalous) {
+        log(
+          'Fog',
+          'Client',
+          gateway,
+          `Talhão ${plot}: ${result.reason} (média ${record.value}${record.unit})`,
+        )
+      }
+      for (const action of result.actions) {
+        log('Fog', 'Client', gateway, `Talhão ${plot}: atuador ${action}`)
+      }
     } catch (error) {
-      logError('Fog', 'Client', gateway, `Talhão ${record.plot_address}: ${error}`)
+      logError('Fog', 'Client', gateway, `Talhão ${plot}: ${error}`)
     }
   }
 }

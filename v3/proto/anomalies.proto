@@ -6,13 +6,15 @@ service AnomalyService {
   rpc Check (CheckRequest) returns (CheckResponse);
 }
 
-// Uma média de uma grandeza (temperature, humidity, ...).
+// Uma média de uma grandeza (temperature, humidity, ...) de um talhão.
 message CheckRequest {
   string metric = 1;
   double value = 2;
+  string plot_address = 3;
 }
 
 message CheckResponse {
   bool anomalous = 1;
   string reason = 2;
+  repeated string actions = 3; // comandos enviados aos atuadores, ex.: irrigation:on
 }

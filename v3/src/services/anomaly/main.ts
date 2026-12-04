@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util'
+import { parseAddress } from '../../common/address.js'
 import { LIMITS, type Limits } from './limits.js'
 import { startAnomalyServer } from './server.js'
 
@@ -22,24 +23,27 @@ function main(): void {
       port: { type: 'string', default: '4100' },
       max: { type: 'string' },
       min: { type: 'string' },
+      actuator: { type: 'string' },
     },
   })
   const port = Number(values.port)
   const limits: Limits = structuredClone(LIMITS)
+  const actuator = values.actuator === undefined ? undefined : parseAddress(values.actuator)
   if (
     !Number.isInteger(port) ||
     port < 1 ||
     port > 65535 ||
     !applyOverrides(limits, 'max', values.max) ||
-    !applyOverrides(limits, 'min', values.min)
+    !applyOverrides(limits, 'min', values.min) ||
+    (values.actuator !== undefined && !actuator)
   ) {
     console.error(
-      'Uso: anomaly [--port=4100] [--max=grandeza:valor,...] [--min=grandeza:valor,...]',
+      'Uso: anomaly [--port=4100] [--max=grandeza:valor,...] [--min=grandeza:valor,...] [--actuator=host:porta]',
     )
     process.exitCode = 1
     return
   }
-  startAnomalyServer(port, limits)
+  startAnomalyServer(port, limits, actuator)
 }
 
 main()

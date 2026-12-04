@@ -2,6 +2,7 @@ import * as grpc from '@grpc/grpc-js'
 import { loadProto } from '../../common/grpc.js'
 
 export interface Input {
+  plot_address: string
   metric: string
   value: number
 }
@@ -9,6 +10,8 @@ export interface Input {
 export interface Output {
   anomalous: boolean
   reason: string
+  /** Comandos enviados aos atuadores, ex.: `irrigation:on`. */
+  actions: string[]
 }
 
 export interface AnomalyClient extends grpc.Client {
