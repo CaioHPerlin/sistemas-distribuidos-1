@@ -73,9 +73,11 @@ export class FogClient {
           gateway,
           `Talhão ${plot}: ${result.reason} (média ${record.value}${record.unit})`,
         )
+        // kafka goes here: publish the anomaly event (plot, metric, value, reason)
       }
       for (const action of result.actions) {
         log('Fog', 'Client', gateway, `Talhão ${plot}: atuador ${action}`)
+        // kafka goes here: publish the actuator event (plot, action)
       }
     } catch (error) {
       logError('Fog', 'Client', gateway, `Talhão ${plot}: ${error}`)
