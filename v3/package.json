@@ -11,6 +11,7 @@
     "start:gateway": "node dist/gateway/main.js",
     "start:average": "node dist/services/average/main.js",
     "start:anomaly": "node dist/services/anomaly/main.js",
+    "start:actuator": "node dist/services/actuator/main.js",
     "start:fog": "node dist/fog/main.js",
     "format": "prettier --write \"src/**/*.ts\""
   },

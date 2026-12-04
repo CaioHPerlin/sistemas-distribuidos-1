@@ -1,37 +1,72 @@
 import * as grpc from '@grpc/grpc-js'
+import { formatAddress, type Address } from '../../common/address.js'
 import { log, logError } from '../../common/logger.js'
+import { ActuatorService, set, type ActuatorClient } from '../actuator/service.js'
 import type { Limits } from './limits.js'
-import { AnomalyService, type AnomalyServiceHandlers, type Input, type Output } from './service.js'
+import { detect, nextDeviceState } from './rules.js'
+import { AnomalyService, type AnomalyServiceHandlers } from './service.js'
 
-export function detect({ metric, value }: Input, limits: Limits): Output {
-  const { min, max } = limits[metric] ?? {}
-  if (max !== undefined && value > max)
-    return { anomalous: true, reason: `${metric} acima de ${max}` }
-  if (min !== undefined && value < min)
-    return { anomalous: true, reason: `${metric} abaixo de ${min}` }
-  return { anomalous: false, reason: '' }
-}
+export function startAnomalyServer(port: number, limits: Limits, actuatorAddress?: Address): void {
+  const address = `0.0.0.0:${port}`
+  const actuator: ActuatorClient | undefined = actuatorAddress
+    ? new ActuatorService(formatAddress(actuatorAddress), grpc.credentials.createInsecure())
+    : undefined
+  // Estado conhecido de cada dispositivo. Chave: `<talhão>|<dispositivo>`.
+  const devices = new Map<string, boolean>()
 
-export function startAnomalyServer(port: number, limits: Limits): void {
+  /**
+   * Decide o estado do dispositivo da regra e, se preciso, comanda o atuador.
+   * Espera a confirmação por até 1 s e devolve só as ações confirmadas.
+   */
+  async function react(plot: string, metric: string, value: number): Promise<string[]> {
+    const limit = limits[metric]
+    if (!actuator || !limit?.device || !plot) return []
+    const { device } = limit
+    const key = `${plot}|${device}`
+    const known = devices.get(key)
+    const current = known ?? false
+    const next = nextDeviceState(limit, value, current)
+    // Na primeira média de um dispositivo, envia o estado mesmo sem mudança para
+    // sincronizar o atuador (ex.: após reiniciar este serviço).
+    if (known !== undefined && next === current) return []
+
+    devices.set(key, next) // evita comandos repetidos enquanto aguarda a confirmação
+    try {
+      await set(actuator, { plot_address: plot, device, on: next }, 1_000)
+    } catch (error) {
+      devices.delete(key) // tenta de novo na próxima média
+      logError('AnomalyService', 'Client', formatAddress(actuatorAddress!), error)
+      return []
+    }
+    if (next === current) return []
+    const action = `${device}:${next ? 'on' : 'off'}`
+    log('AnomalyService', 'Server', address, `Talhão ${plot}: ${action} (${metric} = ${value})`)
+    return [action]
+  }
+
   const handlers: AnomalyServiceHandlers = {
     Check(call, callback) {
-      const input = call.request
-      if (!input.metric || !Number.isFinite(input.value)) {
+      const { plot_address, metric, value } = call.request
+      if (!metric || !Number.isFinite(value)) {
         callback({ code: grpc.status.INVALID_ARGUMENT, message: 'grandeza ou valor inválido' })
         return
       }
-      callback(null, detect(input, limits))
+      const result = detect(metric, value, limits[metric])
+      void react(plot_address, metric, value).then((actions) =>
+        callback(null, { ...result, actions }),
+      )
     },
   }
 
   const server = new grpc.Server()
   server.addService(AnomalyService.service, handlers)
-  server.bindAsync(`0.0.0.0:${port}`, grpc.ServerCredentials.createInsecure(), (error) => {
+  server.bindAsync(address, grpc.ServerCredentials.createInsecure(), (error) => {
     if (error) {
-      logError('AnomalyService', 'Server', `0.0.0.0:${port}`, error)
+      logError('AnomalyService', 'Server', address, error)
       process.exitCode = 1
       return
     }
-    log('AnomalyService', 'Server', `0.0.0.0:${port}`, 'Ouvindo')
+    const mode = actuator ? `atuadores em ${formatAddress(actuatorAddress!)}` : 'sem atuadores'
+    log('AnomalyService', 'Server', address, `Ouvindo (${mode})`)
   })
 }
