@@ -1,28 +1,24 @@
-name: CI
+# Passos comuns: chamado pelos workflows ci-v1, ci-v2 e ci-v3.
+name: Build
 
 on:
-  push:
-  pull_request:
-    branches: [main]
+  workflow_call:
+    inputs:
+      version:
+        description: Pasta da versão (v1, v2, v3)
+        required: true
+        type: string
 
 permissions:
   contents: read
 
-concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build and format (${{ matrix.version }})
+    name: Build and format
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        version: [v1, v2, v3]
     defaults:
       run:
-        working-directory: ${{ matrix.version }}
+        working-directory: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v4
 
@@ -32,7 +28,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: ${{ matrix.version }}/package-lock.json
+          cache-dependency-path: ${{ inputs.version }}/package-lock.json
 
       # Falha se package-lock.json estiver fora de sincronia com package.json.
       - run: npm ci --no-audit --no-fund
