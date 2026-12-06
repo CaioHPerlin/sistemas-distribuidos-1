@@ -10,30 +10,56 @@ import {
   parseBrokers,
   retryForever,
 } from '../../common/kafka.js'
+import { IngestDatabase } from './database.js'
 
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       kafka: { type: 'string', default: '127.0.0.1:9092' },
       group: { type: 'string', default: 'cloud-ingest' },
+      'database-url': { type: 'string', default: process.env.DATABASE_URL ?? '' },
     },
   })
   const brokers = parseBrokers(values.kafka)
-  if (!brokers || !values.group) {
-    console.error('Uso: ingest [--kafka=host:porta,...] [--group=cloud-ingest]')
+  const databaseUrl = values['database-url']
+  if (!brokers || !values.group || !databaseUrl) {
+    console.error(
+      'Uso: ingest --database-url=<postgres://usuario:senha@host:porta/banco> ' +
+        '[--kafka=host:porta,...] [--group=cloud-ingest]\n' +
+        'A URL também pode vir da variável de ambiente DATABASE_URL.',
+    )
     process.exitCode = 1
     return
   }
 
   const label = values.group
+  const database = new IngestDatabase(databaseUrl)
   const client = createKafka(brokers, `ingest-${label}`)
   const consumer = client.consumer({ groupId: values.group, autoOffsetReset: 'earliest' })
 
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
       consumer.stop()
-      void client.disconnect().finally(() => process.exit(0))
+      void Promise.allSettled([client.disconnect(), database.close()]).finally(() =>
+        process.exit(0),
+      )
     })
+  }
+
+  await retryForever('Ingest', 'Client', 'postgres', 'Banco indisponível', () => database.migrate())
+  log('Ingest', 'Client', 'postgres', 'Migrações aplicadas')
+
+  const persist = (description: string, save: () => Promise<boolean>): Promise<boolean> => {
+    let inserted = false
+    return retryForever(
+      'Ingest',
+      'Client',
+      'postgres',
+      `Falha ao gravar ${description}`,
+      async () => {
+        inserted = await save()
+      },
+    ).then(() => inserted)
   }
 
   log(
@@ -54,6 +80,10 @@ async function main(): Promise<void> {
       }
 
       if (message.topic === AVERAGES_TOPIC && isAverageEvent(event)) {
+        const inserted = await persist(`média de ${event.plot_address}`, () =>
+          database.saveAverage(message.partition, message.offset, event),
+        )
+        if (!inserted) return
         log(
           'Ingest',
           'Server',
@@ -62,6 +92,10 @@ async function main(): Promise<void> {
             (event.anomalous ? ` ANOMALIA: ${event.reason}` : ''),
         )
       } else if (message.topic === ACTUATORS_TOPIC && isActuatorEvent(event)) {
+        const inserted = await persist(`acionamento de ${event.plot_address}`, () =>
+          database.saveActuator(message.partition, message.offset, event),
+        )
+        if (!inserted) return
         log(
           'Ingest',
           'Server',
