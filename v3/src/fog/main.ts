@@ -1,23 +1,36 @@
 import { parseArgs } from 'node:util'
 import { parseAddress, parseAddressList } from '../common/address.js'
+import { createKafka, parseBrokers } from '../common/kafka.js'
 import { FogClient } from './client.js'
+import { FogPublisher } from './publisher.js'
 
-function main(): void {
+async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
       gateways: { type: 'string' },
       anomaly: { type: 'string', default: '4100' },
+      kafka: { type: 'string', default: '127.0.0.1:9092' },
     },
   })
   const gateways = parseAddressList(values.gateways ?? '')
   const anomaly = parseAddress(values.anomaly)
-  if (!values.gateways || !gateways || !anomaly) {
-    console.error('Uso: fog --gateways=<host:porta,...> [--anomaly=host:porta]')
+  const brokers = parseBrokers(values.kafka)
+  if (!values.gateways || !gateways || !anomaly || !brokers) {
+    console.error(
+      'Uso: fog --gateways=<host:porta,...> [--anomaly=host:porta] [--kafka=host:porta,...]',
+    )
     process.exitCode = 1
     return
   }
-  const fog = new FogClient(anomaly)
+
+  const publisher = new FogPublisher(createKafka(brokers, 'fog'), brokers.join(','))
+  await publisher.start()
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => void publisher.stop().finally(() => process.exit(0)))
+  }
+
+  const fog = new FogClient(anomaly, publisher)
   for (const gateway of gateways) fog.connectToGateway(gateway)
 }
 
-main()
+void main()
