@@ -34,6 +34,7 @@ export function isAverageEvent(value: unknown): value is AverageEvent {
     typeof event.unit === 'string' &&
     Number.isFinite(event.sample_count) &&
     typeof event.calculated_at === 'string' &&
+    !Number.isNaN(Date.parse(event.calculated_at)) &&
     typeof event.anomalous === 'boolean' &&
     typeof event.reason === 'string'
   )
@@ -45,7 +46,8 @@ export function isActuatorEvent(value: unknown): value is ActuatorEvent {
     typeof event?.gateway === 'string' &&
     typeof event.plot_address === 'string' &&
     typeof event.action === 'string' &&
-    typeof event.occurred_at === 'string'
+    typeof event.occurred_at === 'string' &&
+    !Number.isNaN(Date.parse(event.occurred_at))
   )
 }
 
@@ -76,12 +78,8 @@ export async function retryForever(
       await action()
       return
     } catch (error) {
-      logError(
-        module,
-        role,
-        address,
-        `${description}: ${error instanceof Error ? error.message : error}`,
-      )
+      const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : ''
+      logError(module, role, address, `${description}: ${error instanceof Error ? error.message : error}${cause}`)
       log(module, role, address, 'Nova tentativa em 2 s')
       await new Promise((resolve) => setTimeout(resolve, 2_000))
     }
