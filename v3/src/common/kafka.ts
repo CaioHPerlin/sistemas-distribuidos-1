@@ -78,8 +78,14 @@ export async function retryForever(
       await action()
       return
     } catch (error) {
-      const cause = error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : ''
-      logError(module, role, address, `${description}: ${error instanceof Error ? error.message : error}${cause}`)
+      const cause =
+        error instanceof Error && error.cause instanceof Error ? ` (${error.cause.message})` : ''
+      logError(
+        module,
+        role,
+        address,
+        `${description}: ${error instanceof Error ? error.message : error}${cause}`,
+      )
       log(module, role, address, 'Nova tentativa em 2 s')
       await new Promise((resolve) => setTimeout(resolve, 2_000))
     }
