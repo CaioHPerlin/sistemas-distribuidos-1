@@ -75,10 +75,30 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
 
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: farm
+      POSTGRES_PASSWORD: farm
+      POSTGRES_DB: farm
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U farm -d farm"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
   ingest:
     build: ..
-    command: ["node", "dist/cloud/ingest/main.js", "--kafka=kafka:9092"]
-    depends_on: [kafka]
+    command:
+      - node
+      - dist/cloud/ingest/main.js
+      - --kafka=kafka:9092
+      - --database-url=postgres://farm:farm@postgres:5432/farm
+    depends_on:
+      kafka:
+        condition: service_started
+      postgres:
+        condition: service_healthy
 
   fog:
     build: ..
