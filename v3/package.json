@@ -13,6 +13,7 @@
     "start:anomaly": "node dist/services/anomaly/main.js",
     "start:actuator": "node dist/services/actuator/main.js",
     "start:fog": "node dist/fog/main.js",
+    "start:ingest": "node dist/cloud/ingest/main.js",
     "format": "prettier --write \"src/**/*.ts\""
   },
   "repository": {
