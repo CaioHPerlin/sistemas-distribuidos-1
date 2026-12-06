@@ -34,6 +34,7 @@
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
-    "@grpc/proto-loader": "^0.8.1"
+    "@grpc/proto-loader": "^0.8.1",
+    "@kafkats/client": "^0.13.0"
   }
 }

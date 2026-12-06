@@ -14,6 +14,9 @@ importers:
       '@grpc/proto-loader':
         specifier: ^0.8.1
         version: 0.8.1
+      '@kafkats/client':
+        specifier: ^0.13.0
+        version: 0.13.0
     devDependencies:
       '@types/node':
         specifier: ^22.20.4
@@ -38,6 +41,36 @@ packages:
 
   '@js-sdsl/ordered-map@4.4.2':
     resolution: {integrity: sha512-iUKgm52T8HOE/makSxjqoWhe95ZJA1/G1sYsGev2JDKUSS14KAgg1LHb+Ba+IPow0xflbnSkOsZcO08C7w1gYw==}
+
+  '@kafkats/client@0.13.0':
+    resolution: {integrity: sha512-nQRBCZWvG6ArbIccnI/miFaS4Kx8t+cdaBbp75BWjrCpnEHUw9n/rLtJomxFPXm1usxhgWdbyfLintuScsP5rw==}
+    engines: {node: '>=18'}
+    peerDependencies:
+      '@mongodb-js/zstd': '>=1.0.0'
+      '@node-rs/crc32': ^1.10.6
+      lz4: ^0.6.0
+      lz4-napi: '>=2.0.0'
+      lz4js: ^0.2.0
+      snappy: ^7.0.0
+      snappyjs: '>=0.6.0 <1.0.0'
+      zstd-napi: '>=0.0.7 <0.1.0'
+    peerDependenciesMeta:
+      '@mongodb-js/zstd':
+        optional: true
+      '@node-rs/crc32':
+        optional: true
+      lz4:
+        optional: true
+      lz4-napi:
+        optional: true
+      lz4js:
+        optional: true
+      snappy:
+        optional: true
+      snappyjs:
+        optional: true
+      zstd-napi:
+        optional: true
 
   '@protobufjs/aspromise@1.1.2':
     resolution: {integrity: sha512-j+gKExEuLmKwvz3OgROXtrJ2UG2x8Ch2YZUxahh+s1F2HZ+wAceUNLkvy6zKCPVRkU++ZWQrdxsUeQXmcg4uoQ==}
@@ -289,6 +322,8 @@ snapshots:
       yargs: 17.7.3
 
   '@js-sdsl/ordered-map@4.4.2': {}
+
+  '@kafkats/client@0.13.0': {}
 
   '@protobufjs/aspromise@1.1.2': {}
 
