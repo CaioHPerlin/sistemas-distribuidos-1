@@ -4,6 +4,7 @@ import { formatAddress, type Address } from '../common/address.js'
 import { log, logError } from '../common/logger.js'
 import { AnomalyService, check, type AnomalyClient } from '../services/anomaly/service.js'
 import type { AverageRecord } from '../gateway/database.js'
+import type { FogPublisher } from './publisher.js'
 
 function isRecord(value: unknown): value is AverageRecord {
   const record = value as AverageRecord | null
@@ -18,7 +19,10 @@ function isRecord(value: unknown): value is AverageRecord {
 export class FogClient {
   private readonly anomaly: AnomalyClient
 
-  constructor(anomalyAddress: Address) {
+  constructor(
+    anomalyAddress: Address,
+    private readonly publisher: FogPublisher,
+  ) {
     this.anomaly = new AnomalyService(
       formatAddress(anomalyAddress),
       grpc.credentials.createInsecure(),
@@ -60,27 +64,61 @@ export class FogClient {
 
   private async analyze(gateway: string, record: AverageRecord): Promise<void> {
     const plot = record.plot_address
+    let result: Awaited<ReturnType<typeof check>>
     try {
-      const result = await check(this.anomaly, {
+      result = await check(this.anomaly, {
         plot_address: plot,
         metric: record.metric,
         value: record.value,
       })
-      if (result.anomalous) {
-        log(
-          'Fog',
-          'Client',
-          gateway,
-          `Talhão ${plot}: ${result.reason} (média ${record.value}${record.unit})`,
-        )
-        // kafka goes here: publish the anomaly event (plot, metric, value, reason)
-      }
-      for (const action of result.actions) {
-        log('Fog', 'Client', gateway, `Talhão ${plot}: atuador ${action}`)
-        // kafka goes here: publish the actuator event (plot, action)
-      }
     } catch (error) {
       logError('Fog', 'Client', gateway, `Talhão ${plot}: ${error}`)
+      return
+    }
+
+    if (result.anomalous) {
+      log(
+        'Fog',
+        'Client',
+        gateway,
+        `Talhão ${plot}: ${result.reason} (média ${record.value}${record.unit})`,
+      )
+    }
+    for (const action of result.actions) {
+      log('Fog', 'Client', gateway, `Talhão ${plot}: atuador ${action}`)
+    }
+
+    await this.publish(gateway, record, result)
+  }
+
+  private async publish(
+    gateway: string,
+    record: AverageRecord,
+    result: Awaited<ReturnType<typeof check>>,
+  ): Promise<void> {
+    const plot = record.plot_address
+    try {
+      await this.publisher.publishAverage({
+        gateway,
+        plot_address: plot,
+        metric: record.metric,
+        value: record.value,
+        unit: record.unit,
+        sample_count: record.sample_count,
+        calculated_at: record.calculated_at,
+        anomalous: result.anomalous,
+        reason: result.anomalous ? result.reason : '',
+      })
+      for (const action of result.actions) {
+        await this.publisher.publishActuator({
+          gateway,
+          plot_address: plot,
+          action,
+          occurred_at: new Date().toISOString(),
+        })
+      }
+    } catch (error) {
+      logError('Fog', 'Client', gateway, `Talhão ${plot}: falha ao publicar no Kafka: ${error}`)
     }
   }
 }

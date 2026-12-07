@@ -8,5 +8,6 @@ RUN pnpm install --frozen-lockfile
 
 COPY tsconfig.json ./
 COPY proto ./proto
+COPY drizzle ./drizzle
 COPY src ./src
 RUN pnpm run build

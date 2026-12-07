@@ -13,6 +13,8 @@
     "start:anomaly": "node dist/services/anomaly/main.js",
     "start:actuator": "node dist/services/actuator/main.js",
     "start:fog": "node dist/fog/main.js",
+    "start:ingest": "node dist/cloud/ingest/main.js",
+    "db:generate": "drizzle-kit generate --config=drizzle.config.mjs",
     "format": "prettier --write \"src/**/*.ts\""
   },
   "repository": {
@@ -29,11 +31,16 @@
   "homepage": "https://github.com/CaioHPerlin/sistemas-distribuidos-1#readme",
   "devDependencies": {
     "@types/node": "^22.20.4",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "^0.31.11",
     "prettier": "^3.9.10",
     "typescript": "^7.0.2"
   },
   "dependencies": {
     "@grpc/grpc-js": "^1.14.7",
-    "@grpc/proto-loader": "^0.8.1"
+    "@grpc/proto-loader": "^0.8.1",
+    "@kafkats/client": "^0.13.0",
+    "drizzle-orm": "^0.45.4",
+    "pg": "^8.23.1"
   }
 }
