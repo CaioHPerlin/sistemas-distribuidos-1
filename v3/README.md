@@ -1,6 +1,6 @@
 # Smart Farm — v3
 
-A v3 fecha o ciclo edge → fog → cloud. Talhões medem, gateways calculam médias, a FOG detecta anomalias e **atuadores** reagem a elas, por exemplo ligando a irrigação quando a umidade cai. A FOG publica anomalias e acionamentos num intermediário **Kafka**, consumido pela **nuvem**, que guarda o histórico e o expõe por APIs a um dashboard web e a um app móvel.
+A v3 fecha o ciclo edge → fog → cloud. Talhões medem, gateways calculam médias, a FOG detecta anomalias e **atuadores** reagem a elas, por exemplo ligando a irrigação quando a umidade cai. A FOG publica médias (marcadas como anômalas ou não) e acionamentos num intermediário **Kafka**, consumido pela **nuvem**, que guarda o histórico e o expõe por APIs a um dashboard web e a um app móvel.
 
 ## Arquitetura
 
@@ -8,7 +8,7 @@ A v3 fecha o ciclo edge → fog → cloud. Talhões medem, gateways calculam mé
 | --- | --- | --- |
 | Edge | Baixa latência; opera mesmo sem internet | Talhões (sensores), gateways, serviço de médias |
 | Fog | Coordenação regional e resposta operacional (servidor local) | FOG, serviço de anomalias, serviço de atuadores, intermediário Kafka |
-| Cloud | Histórico e visualização | Ingestão de eventos, persistência, APIs, dashboard web e app móvel |
+| Cloud | Histórico e visualização | Ingestão de eventos e persistência em PostgreSQL (implementadas); APIs, dashboard web e app móvel (futuros) |
 
 Fluxo:
 
@@ -16,8 +16,8 @@ Fluxo:
 2. O gateway pede as médias ao serviço gRPC de médias, grava-as no seu SQLite e as transmite à FOG por TCP.
 3. A FOG envia cada média, com o endereço do talhão, ao serviço gRPC de anomalias.
 4. O serviço de anomalias classifica a média e decide a reação. Se uma regra pede um dispositivo, ele comanda o serviço de atuadores por gRPC e devolve à FOG as ações confirmadas.
-5. A FOG registra alertas e ações e os publica no intermediário Kafka (KafkaTS).
-6. Na nuvem, a ingestão assina o intermediário e grava os eventos; APIs os expõem ao dashboard web e ao app móvel.
+5. A FOG registra alertas e ações e publica no intermediário Kafka cada média (com `anomalous` e `reason`) e cada ação confirmada.
+6. Na nuvem, a ingestão assina o intermediário e grava os eventos no PostgreSQL. APIs para o dashboard web e o app móvel ficam para uma próxima etapa.
 
 Os componentes da edge e da fog não dependem da nuvem: sem internet, alertas e atuadores continuam funcionando.
 
@@ -41,6 +41,7 @@ Cada componente usa o mesmo nome na pasta, no script, na flag que aponta para el
 | Serviço de anomalias | `src/services/anomaly` | `start:anomaly` | `--anomaly` (FOG) | `AnomalyService` |
 | Serviço de atuadores | `src/services/actuator` | `start:actuator` | `--actuator` (anomalias) | `ActuatorService` |
 | FOG | `src/fog` | `start:fog` | — | `Fog` |
+| Ingestão da nuvem | `src/cloud/ingest` | `start:ingest` | — | `Ingest` |
 
 ## Executar localmente
 
@@ -53,12 +54,15 @@ pnpm run start:anomaly --port=4100 --actuator=4200
 pnpm run start:plot --port=5001
 pnpm run start:plot --port=5002
 pnpm run start:gateway --plots=5001,5002 --average=4000 --port=8080 --window-ms=5000 --publish-ms=5000
-pnpm run start:fog --gateways=8080 --anomaly=4100
+pnpm run start:fog --gateways=8080 --anomaly=4100 --kafka=9092
+pnpm run start:ingest --kafka=9092 --database-url=postgres://farm:farm@127.0.0.1:5432/farm
 ```
+
+O Kafka e o PostgreSQL precisam estar no ar antes (veja "Intermediário Kafka e nuvem"); FOG e ingestão tentam reconectar a cada 2 s enquanto o broker ou o banco não subirem.
 
 O gateway tenta reconectar a talhões que ainda não subiram. Outro gateway pode usar `--plots=5003 --average=4000 --port=8081`; inclua `8081` em `--gateways=8080,8081` na FOG. Endereços sem host usam `127.0.0.1`.
 
-Para testar o desenho completo com Docker Compose, execute `bash e2e/run.sh` dentro de `v3/`. O teste sobe 12 containers isolados: seis talhões (três por gateway), dois gateways, a FOG e os serviços de médias, anomalias e atuadores. Confirma que cada SQLite contém apenas os três talhões do respectivo gateway, que a FOG registra seis alertas com gateway e talhão corretos e que o serviço de atuadores liga a ventilação dos seis talhões. Os containers e a rede são removidos ao terminar.
+Para testar o desenho completo com Docker Compose, execute `bash e2e/run.sh` dentro de `v3/`. O teste sobe 15 containers isolados: seis talhões (três por gateway), dois gateways, a FOG, os serviços de médias, anomalias e atuadores, o broker Kafka, o PostgreSQL e a ingestão. Confirma que cada SQLite contém apenas os três talhões do respectivo gateway, que a FOG registra seis alertas com gateway e talhão corretos, que o serviço de atuadores liga a ventilação dos seis talhões e que a ingestão grava no PostgreSQL, via Kafka, as médias anômalas e os acionamentos dos seis talhões (conferido por consultas SQL). Os containers e a rede são removidos ao terminar.
 
 `--window-ms` define quantos milissegundos anteriores a cada cálculo contam para a média; `--publish-ms` define a cadência do cálculo e da gravação. O servidor do gateway transmite novos registros do SQLite à FOG nessa mesma cadência. Uma janela sem leituras não gera registro. Janelas se sobrepõem quando `window-ms` é maior que `publish-ms`.
 
@@ -96,7 +100,27 @@ A FOG preserva `plot_address` do registro do gateway enquanto aguarda a resposta
 
 ## Intermediário Kafka e nuvem
 
-A FOG publica dois tipos de evento no intermediário Kafka, usando KafkaTS: anomalias (talhão, grandeza, valor e motivo) e acionamentos de atuadores (talhão e ação). Os pontos de publicação estão marcados em `src/fog/client.ts`. Do lado da nuvem, a ingestão assina o intermediário e grava os eventos na persistência; as APIs leem desse histórico para o dashboard web e o app móvel. Como o intermediário fica na fog, a resposta operacional não depende da nuvem estar acessível.
+```text
+FOG --publica--> Kafka (tópicos "averages" e "actuators") --assinatura--> ingestão da nuvem --grava--> PostgreSQL
+```
+
+- **Biblioteca**: [`@kafkats/client`](https://www.npmjs.com/package/@kafkats/client), cliente Kafka em TypeScript puro.
+- **Broker**: Apache Kafka em modo KRaft (sem ZooKeeper). No e2e, o serviço `kafka` do Compose usa `apache/kafka:3.9.0`. Para rodar localmente, suba um broker em `127.0.0.1:9092`, por exemplo `docker run --rm -p 9092:9092 apache/kafka:3.9.0`. O broker fica na fog: a resposta operacional não depende da nuvem estar acessível.
+- **Produtor (FOG)**: `src/fog/publisher.ts`, usado em `src/fog/client.ts` onde estavam os marcadores. Para cada média recebida do gateway, a FOG consulta o serviço de anomalias e publica:
+  - em `averages`: `gateway`, `plot_address`, `metric`, `value`, `unit`, `sample_count`, `calculated_at`, `anomalous` e `reason` (vazio se não anômala), para todas as médias;
+  - em `actuators`: `gateway`, `plot_address`, `action` (por exemplo `ventilation:on`) e `occurred_at`, para cada ação confirmada.
+
+  A chave da mensagem é o endereço do talhão, então os eventos de um talhão chegam em ordem. Se o serviço de anomalias falhar, nada é publicado para aquela média e o erro é registrado.
+- **Consumidor (nuvem)**: `src/cloud/ingest/main.ts`. Assina os dois tópicos no grupo `--group` (padrão `cloud-ingest`), grava cada evento válido no PostgreSQL e registra no log, marcando `ANOMALIA` quando `anomalous` é verdadeiro. Mensagens inválidas (JSON quebrado, campos faltando ou datas inválidas) são registradas como erro e ignoradas. Um grupo novo começa lendo desde o início dos tópicos (`autoOffsetReset: 'earliest'`), e o Kafka guarda os offsets do grupo.
+- **Persistência**: PostgreSQL acessado com [Drizzle ORM](https://orm.drizzle.team/) (`drizzle-orm` + `pg`). O esquema está em `src/cloud/ingest/schema.ts` e o acesso em `src/cloud/ingest/database.ts`.
+  - Tabela `averages`: uma linha por média (`gateway`, `plot_address`, `metric`, `value`, `unit`, `sample_count`, `calculated_at`, `anomalous`, `reason`, `received_at`).
+  - Tabela `actuator_events`: uma linha por acionamento (`gateway`, `plot_address`, `action`, `occurred_at`, `received_at`).
+  - Em ambas, `(kafka_partition, kafka_offset)` é único: a gravação é idempotente, então reentregas do Kafka não duplicam linhas. Se o banco cair durante o consumo, a ingestão repete a gravação a cada 2 s e o offset só avança depois dela.
+- **Migrações**: arquivos `.sql` versionados em `drizzle/`, aplicados pela própria ingestão ao iniciar (as já aplicadas são ignoradas), antes de consumir o Kafka. Depois de alterar `schema.ts`, rode `pnpm run db:generate` e commite os arquivos novos em `drizzle/` (inclusive `drizzle/meta/`).
+- **Banco local**: por exemplo `docker run --rm -p 5432:5432 -e POSTGRES_USER=farm -e POSTGRES_PASSWORD=farm -e POSTGRES_DB=farm postgres:17-alpine`. Consulta de exemplo: `psql postgres://farm:farm@127.0.0.1:5432/farm -c "SELECT plot_address, metric, value, anomalous FROM averages ORDER BY id DESC LIMIT 10"`.
+- **Outros consumidores**: qualquer serviço pode assinar os tópicos com seu próprio `--group` e receberá todos os eventos, sem alterar a FOG.
+- **Opções**: `start:fog ... --kafka=<host:porta,...>` e `start:ingest --database-url=<postgres://usuario:senha@host:porta/banco> [--kafka=<host:porta,...>] [--group=<nome>]`. O Kafka usa `127.0.0.1:9092` por padrão, e a URL do banco também pode vir da variável de ambiente `DATABASE_URL`.
+- **Tópicos**: criados automaticamente pela FOG ou pela ingestão, com 3 partições e fator de replicação 1 (adequado a um broker único de teste).
 
 ## Contratos e máquinas diferentes
 
@@ -112,7 +136,7 @@ Gateway, serviço de médias, SQLite e FOG tratam qualquer grandeza sem alteraç
 
 O SQLite do gateway guarda uma linha por talhão, janela e grandeza (`metric`, `value`, `unit`, `sample_count`). O gateway transmite cada linha como um JSON por linha à FOG. Os contratos gRPC ficam em `proto/`: `averages.proto` recebe e devolve mapas por grandeza; `anomalies.proto` recebe talhão, grandeza e valor e devolve se é anômala, o motivo e as ações; `actuators.proto` liga e desliga dispositivos. Os `.proto` são carregados em tempo de execução por `src/common/grpc.ts`, sem geração de código; o caminho é resolvido com `fileURLToPath` e funciona em Windows, Linux e macOS.
 
-Em máquinas diferentes, instale e compile `v3/` em cada uma. Abra as portas TCP dos talhões (`5001`, `5002`) para o gateway, a porta TCP do gateway (`8080`) para a FOG, a porta gRPC das médias (`4000`) para o gateway, a de anomalias (`4100`) para a FOG e a de atuadores (`4200`) para o serviço de anomalias. Use endereços completos:
+Em máquinas diferentes, instale e compile `v3/` em cada uma. Abra as portas TCP dos talhões (`5001`, `5002`) para o gateway, a porta TCP do gateway (`8080`) para a FOG, a porta gRPC das médias (`4000`) para o gateway, a de anomalias (`4100`) para a FOG, a de atuadores (`4200`) para o serviço de anomalias a do Kafka (`9092`) para a FOG e para a ingestão (o `KAFKA_ADVERTISED_LISTENERS` do broker deve usar um endereço alcançável por eles) e a do PostgreSQL (`5432`) para a ingestão. Use endereços completos:
 
 ```bash
 # Gateway: talhões e serviço de médias remotos
@@ -121,8 +145,11 @@ pnpm run start:gateway --plots=192.168.1.21:5001,192.168.1.22:5002 --average=192
 # Serviço de anomalias: atuadores remotos
 pnpm run start:anomaly --port=4100 --actuator=192.168.1.60:4200
 
-# FOG: gateway e serviço de anomalias remotos
-pnpm run start:fog --gateways=192.168.1.40:8080 --anomaly=192.168.1.50:4100
+# FOG: gateway, serviço de anomalias e Kafka remotos
+pnpm run start:fog --gateways=192.168.1.40:8080 --anomaly=192.168.1.50:4100 --kafka=192.168.1.70:9092
+
+# Ingestão da nuvem: Kafka e PostgreSQL remotos
+pnpm run start:ingest --kafka=192.168.1.70:9092 --database-url=postgres://farm:farm@192.168.1.80:5432/farm
 ```
 
 ## Logs
