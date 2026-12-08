@@ -41,20 +41,26 @@ Cada componente usa o mesmo nome na pasta, no script, na flag que aponta para el
 | Serviço de anomalias | `src/services/anomaly` | `start:anomaly` | `--anomaly` (FOG) | `AnomalyService` |
 | Serviço de atuadores | `src/services/actuator` | `start:actuator` | `--actuator` (anomalias) | `ActuatorService` |
 | FOG | `src/fog` | `start:fog` | — | `Fog` |
+| Ingestão | `src/cloud/ingest` | `start:ingest` | `--database-url`, `--kafka` | `Ingest` |
+| API REST | `src/cloud/api` | `start:api` | `--port`, `--database-url` | `Api` |
+| Dashboard Web | `dashboard/` | `start:dashboard` | `--port`, `--api` | — |
 
 ## Executar localmente
 
-Requer Node.js 22.13 ou superior. Execute `pnpm install` e `pnpm run build` dentro de `v3/`. Depois, em terminais separados:
+Requer Node.js 22.13 ou superior. Execute `npm install && npm run build` (ou `pnpm install && pnpm run build`) dentro de `v3/`. Depois, em terminais separados:
 
 ```bash
-pnpm run start:average --port=4000
-pnpm run start:actuator --port=4200
-pnpm run start:anomaly --port=4100 --actuator=4200
-pnpm run start:plot --port=5001
-pnpm run start:plot --port=5002
-pnpm run start:gateway --plots=5001,5002 --average=4000 --port=8080 --window-ms=5000 --publish-ms=5000
-pnpm run start:fog --gateways=8080 --anomaly=4100
+# Com npm (use `--` antes das flags):
+npm run start:average -- --port=4000
+npm run start:actuator -- --port=4200
+npm run start:anomaly -- --port=4100 --actuator=4200
+npm run start:plot -- --port=5001
+npm run start:plot -- --port=5002
+npm run start:gateway -- --plots=5001,5002 --average=4000 --port=8080 --window-ms=5000 --publish-ms=5000
+npm run start:fog -- --gateways=8080 --anomaly=4100
 ```
+
+Com `pnpm`, o `--` é opcional (ex.: `pnpm run start:average --port=4000`).
 
 O gateway tenta reconectar a talhões que ainda não subiram. Outro gateway pode usar `--plots=5003 --average=4000 --port=8081`; inclua `8081` em `--gateways=8080,8081` na FOG. Endereços sem host usam `127.0.0.1`.
 
@@ -96,7 +102,40 @@ A FOG preserva `plot_address` do registro do gateway enquanto aguarda a resposta
 
 ## Intermediário Kafka e nuvem
 
-A FOG publica dois tipos de evento no intermediário Kafka, usando KafkaTS: anomalias (talhão, grandeza, valor e motivo) e acionamentos de atuadores (talhão e ação). Os pontos de publicação estão marcados em `src/fog/client.ts`. Do lado da nuvem, a ingestão assina o intermediário e grava os eventos na persistência; as APIs leem desse histórico para o dashboard web e o app móvel. Como o intermediário fica na fog, a resposta operacional não depende da nuvem estar acessível.
+A FOG publica dois tipos de evento no intermediário Kafka, usando KafkaTS: anomalias (talhão, grandeza, valor e motivo) e acionamentos de atuadores (talhão e ação). Os pontos de publicação estão marcados em `src/fog/client.ts`. Do lado da nuvem, a ingestão (`src/cloud/ingest`) assina o intermediário e grava os eventos no PostgreSQL via Drizzle ORM; a API REST (`src/cloud/api`, em Fastify) expõe o histórico para o dashboard web (`dashboard/`, em Astro) e para clientes externos (como o app móvel). Como o intermediário fica na fog, a resposta operacional não depende da nuvem estar acessível.
+
+### Executar a nuvem (API + Dashboard)
+
+Com PostgreSQL, Kafka e `start:ingest` ativos:
+
+```bash
+# Subir todo o fluxo (edge, fog, kafka, postgres, ingest, api e dashboard) com Docker Compose:
+docker compose up --build
+
+# Ou subir apenas Kafka (9092) e PostgreSQL (5432) para rodar os serviços localmente:
+docker compose up -d kafka postgres
+
+# Em rede (outros PCs do lab conectando neste Kafka):
+KAFKA_ADVERTISED_HOST=<IP-DESTA-MAQUINA> docker compose up -d kafka postgres
+
+# Rodando os componentes da nuvem localmente, após compilar v3/ e instalar as dependências do dashboard:
+npm --prefix dashboard install
+npm run start:ingest -- --kafka=127.0.0.1:9092 --database-url=postgres://farm:farm@127.0.0.1:5432/farm
+npm run start:api -- --port=3000 --database-url=postgres://farm:farm@127.0.0.1:5432/farm
+npm run start:dashboard -- --port=4321 --api=3000
+```
+
+Com `pnpm`, também é possível executar diretamente sem `--` (por exemplo `pnpm --dir dashboard install` e `pnpm run start:dashboard --port=4321 --api=3000`). No Docker Compose (`compose.yaml`), a API fica disponível em `http://localhost:3000` e o dashboard em `http://localhost:4321`.
+
+### Endpoints da API
+
+- `GET /health` — status da API e conexão com o PostgreSQL.
+- `GET /api/summary` — contadores gerais (talhões, gateways, médias, anomalias, atuadores ligados).
+- `GET /api/plots` e `GET /api/plots/:plotAddress` — últimas métricas e estado atual dos atuadores por talhão.
+- `GET /api/averages` — histórico de médias com filtros `plot`, `gateway`, `metric`, `anomalous`, `from`, `to`, `order`, `limit`, `offset`.
+- `GET /api/anomalies` — histórico de médias anômalas (mesmos filtros).
+- `GET /api/actuators` — estado atual (`on`/`off`) de cada dispositivo por talhão (`plot`, `gateway`).
+- `GET /api/actuators/events` — histórico de acionamentos (`plot`, `gateway`, `device`, `state`, `from`, `to`, `limit`, `offset`).
 
 ## Contratos e máquinas diferentes
 
