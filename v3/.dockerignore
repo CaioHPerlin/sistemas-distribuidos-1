@@ -2,3 +2,6 @@ node_modules
 dist
 data
 .git
+dashboard/node_modules
+dashboard/dist
+dashboard/.astro
