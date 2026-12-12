@@ -47,10 +47,9 @@ Cada componente usa o mesmo nome na pasta, no script, na flag que aponta para el
 
 ## Executar localmente
 
-Requer Node.js 22.13 ou superior. Execute `npm install && npm run build` (ou `pnpm install && pnpm run build`) dentro de `v3/`. Depois, em terminais separados:
+Requer Node.js 22.13 ou superior. Execute `npm install && npm run build` dentro de `v3/`. Depois, em terminais separados:
 
 ```bash
-# Com npm (use `--` antes das flags):
 npm run start:average -- --port=4000
 npm run start:actuator -- --port=4200
 npm run start:anomaly -- --port=4100 --actuator=4200
@@ -63,7 +62,7 @@ npm run start:api -- --port=3000 --database-url=postgres://farm:farm@127.0.0.1:5
 npm run start:dashboard -- --port=4321 --api=3000
 ```
 
-Com `pnpm`, o `--` é opcional (ex.: `pnpm run start:average --port=4000`). O Kafka e o PostgreSQL precisam estar no ar antes (veja "Intermediário Kafka e nuvem"); FOG, ingestão e API tentam reconectar a cada 2 s enquanto o broker ou o banco não subirem.
+O `--` separa as flags do componente das flags do npm. O Kafka e o PostgreSQL precisam estar no ar antes (veja "Intermediário Kafka e nuvem"); FOG, ingestão e API tentam reconectar a cada 2 s enquanto o broker ou o banco não subirem.
 
 O gateway tenta reconectar a talhões que ainda não subiram. Outro gateway pode usar `--plots=5003 --average=4000 --port=8081`; inclua `8081` em `--gateways=8080,8081` na FOG. Endereços sem host usam `127.0.0.1`.
 
@@ -96,7 +95,7 @@ O serviço guarda o estado de cada dispositivo por talhão e só envia um comand
 `--actuator` é opcional: sem ele, o serviço só classifica as médias. As opções `--max` e `--min` sobrescrevem só os limites das grandezas informadas, mantendo `device` e `off`. O teste e2e usa esse recurso para forçar alertas e acionamentos:
 
 ```bash
-pnpm run start:anomaly --port=4100 --max=temperature:0 --actuator=4200
+npm run start:anomaly -- --port=4100 --max=temperature:0 --actuator=4200
 ```
 
 Os atuadores são deliberadamente simples. `ActuatorService.Set` (`proto/actuators.proto`) recebe talhão, dispositivo e estado, aplica, registra a mudança no log e responde com o estado e se houve mudança. Eles não conhecem regras nem o motivo do comando.
@@ -121,7 +120,7 @@ FOG --publica--> Kafka (tópicos "averages" e "actuators") --assinatura--> inges
   - Tabela `averages`: uma linha por média (`gateway`, `plot_address`, `metric`, `value`, `unit`, `sample_count`, `calculated_at`, `anomalous`, `reason`, `received_at`).
   - Tabela `actuator_events`: uma linha por acionamento (`gateway`, `plot_address`, `action`, `occurred_at`, `received_at`).
   - Em ambas, `(kafka_partition, kafka_offset)` é único: a gravação é idempotente, então reentregas do Kafka não duplicam linhas. Se o banco cair durante o consumo, a ingestão repete a gravação a cada 2 s e o offset só avança depois dela.
-- **Migrações**: arquivos `.sql` versionados em `drizzle/`, aplicados pela própria ingestão ao iniciar (as já aplicadas são ignoradas), antes de consumir o Kafka. Depois de alterar `schema.ts`, rode `pnpm run db:generate` e commite os arquivos novos em `drizzle/` (inclusive `drizzle/meta/`).
+- **Migrações**: arquivos `.sql` versionados em `drizzle/`, aplicados pela própria ingestão ao iniciar (as já aplicadas são ignoradas), antes de consumir o Kafka. Depois de alterar `schema.ts`, rode `npm run db:generate` e commite os arquivos novos em `drizzle/` (inclusive `drizzle/meta/`).
 - **Banco local**: por exemplo `docker compose up -d kafka postgres` ou `docker run --rm -p 5432:5432 -e POSTGRES_USER=farm -e POSTGRES_PASSWORD=farm -e POSTGRES_DB=farm postgres:17-alpine`. Consulta de exemplo: `psql postgres://farm:farm@127.0.0.1:5432/farm -c "SELECT plot_address, metric, value, anomalous FROM averages ORDER BY id DESC LIMIT 10"`.
 - **Outros consumidores**: qualquer serviço pode assinar os tópicos com seu próprio `--group` e receberá todos os eventos, sem alterar a FOG.
 - **Opções**: `start:fog ... --kafka=<host:porta,...>` e `start:ingest --database-url=<postgres://usuario:senha@host:porta/banco> [--kafka=<host:porta,...>] [--group=<nome>]`. O Kafka usa `127.0.0.1:9092` por padrão, e a URL do banco também pode vir da variável de ambiente `DATABASE_URL`.
@@ -148,7 +147,7 @@ npm run start:api -- --port=3000 --database-url=postgres://farm:farm@127.0.0.1:5
 npm run start:dashboard -- --port=4321 --api=3000
 ```
 
-Com `pnpm`, também é possível executar diretamente sem `--` (por exemplo `pnpm --dir dashboard install` e `pnpm run start:dashboard --port=4321 --api=3000`). No Docker Compose (`compose.yaml`), a API fica disponível em `http://localhost:3000` e o dashboard em `http://localhost:4321`.
+Com `pnpm`, também é possível executar diretamente sem `--` (por exemplo `pnpm --dir dashboard install` e `npm run start:dashboard -- --port=4321 --api=3000`). No Docker Compose (`compose.yaml`), a API fica disponível em `http://localhost:3000` e o dashboard em `http://localhost:4321`.
 
 ### Endpoints da API
 
@@ -178,16 +177,16 @@ Em máquinas diferentes, instale e compile `v3/` em cada uma. Abra as portas TCP
 
 ```bash
 # Gateway: talhões e serviço de médias remotos
-pnpm run start:gateway --plots=192.168.1.21:5001,192.168.1.22:5002 --average=192.168.1.30:4000 --port=8080
+npm run start:gateway -- --plots=192.168.1.21:5001,192.168.1.22:5002 --average=192.168.1.30:4000 --port=8080
 
 # Serviço de anomalias: atuadores remotos
-pnpm run start:anomaly --port=4100 --actuator=192.168.1.60:4200
+npm run start:anomaly -- --port=4100 --actuator=192.168.1.60:4200
 
 # FOG: gateway, serviço de anomalias e Kafka remotos
-pnpm run start:fog --gateways=192.168.1.40:8080 --anomaly=192.168.1.50:4100 --kafka=192.168.1.70:9092
+npm run start:fog -- --gateways=192.168.1.40:8080 --anomaly=192.168.1.50:4100 --kafka=192.168.1.70:9092
 
 # Ingestão da nuvem: Kafka e PostgreSQL remotos
-pnpm run start:ingest --kafka=192.168.1.70:9092 --database-url=postgres://farm:farm@192.168.1.80:5432/farm
+npm run start:ingest -- --kafka=192.168.1.70:9092 --database-url=postgres://farm:farm@192.168.1.80:5432/farm
 ```
 
 ## Logs

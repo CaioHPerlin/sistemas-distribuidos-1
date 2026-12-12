@@ -16,15 +16,15 @@ Cada componente usa o mesmo nome na pasta, no script, na flag que aponta para el
 
 ## Executar localmente
 
-Requer Node.js 22.13 ou superior. Execute `pnpm install` e `pnpm run build` dentro de `v2/`. Depois, em terminais separados:
+Requer Node.js 22.13 ou superior. Execute `npm install` e `npm run build` dentro de `v2/`. Depois, em terminais separados:
 
 ```bash
-pnpm run start:average --port=4000
-pnpm run start:anomaly --port=4100
-pnpm run start:plot --port=5001
-pnpm run start:plot --port=5002
-pnpm run start:gateway --plots=5001,5002 --average=4000 --port=8080 --window-ms=5000 --publish-ms=5000
-pnpm run start:fog --gateways=8080 --anomaly=4100
+npm run start:average -- --port=4000
+npm run start:anomaly -- --port=4100
+npm run start:plot -- --port=5001
+npm run start:plot -- --port=5002
+npm run start:gateway -- --plots=5001,5002 --average=4000 --port=8080 --window-ms=5000 --publish-ms=5000
+npm run start:fog -- --gateways=8080 --anomaly=4100
 ```
 
 O gateway tenta reconectar a talhões que ainda não subiram. Outro gateway pode usar `--plots=5003 --average=4000 --port=8081`; inclua `8081` em `--gateways=8080,8081` na FOG. Endereços sem host usam `127.0.0.1`.
@@ -52,7 +52,7 @@ Cada grandeza aceita `min`, `max` ou os dois. Uma grandeza sem limite nunca gera
 As opções `--max` e `--min` são opcionais e sobrescrevem só as grandezas informadas, sem alterar o código. O teste e2e usa esse recurso para forçar alertas:
 
 ```bash
-pnpm run start:anomaly --port=4100 --max=temperature:0
+npm run start:anomaly -- --port=4100 --max=temperature:0
 ```
 
 A FOG preserva `plot_address` do registro do gateway enquanto aguarda a resposta gRPC; assim um alerta identifica o talhão mesmo que vários gateways e talhões sejam analisados simultaneamente. A FOG se conecta ao gateway, nunca o contrário. Novas conexões recebem somente registros futuros; não há replay após desconexão.
@@ -75,10 +75,10 @@ Em máquinas diferentes, instale e compile `v2/` em cada uma. Abra as portas TCP
 
 ```bash
 # Gateway: talhões e serviço de médias remotos
-pnpm run start:gateway --plots=192.168.1.21:5001,192.168.1.22:5002 --average=192.168.1.30:4000 --port=8080
+npm run start:gateway -- --plots=192.168.1.21:5001,192.168.1.22:5002 --average=192.168.1.30:4000 --port=8080
 
 # FOG: gateway e serviço de anomalias remotos
-pnpm run start:fog --gateways=192.168.1.40:8080 --anomaly=192.168.1.50:4100
+npm run start:fog -- --gateways=192.168.1.40:8080 --anomaly=192.168.1.50:4100
 ```
 
 Os logs seguem `[Módulo::Client|Server][endereço] Mensagem`. Cada processo escreve em seu próprio stdout, mas todos usam o mesmo formatador. O gateway registra cada média gravada no SQLite com o `id` da linha, a grandeza, o valor e a quantidade de amostras:

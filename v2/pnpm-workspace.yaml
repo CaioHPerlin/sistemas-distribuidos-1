@@ -1,3 +1,0 @@
-allowBuilds:
-  grpc: set this to true or false
-  protobufjs: false

@@ -18,26 +18,26 @@ Cada versão possui seu próprio código-fonte, `package.json`, arquivos de lock
 
 ```bash
 cd v1 # ou: cd v2, cd v3
-pnpm install
-pnpm run build
+npm install
+npm run build
 ```
 
 Em terminais separados, sempre dentro da mesma pasta de versão, inicie o serviço de médias, um talhão e um gateway. Na `v1/`:
 
 ```bash
-pnpm run start:microservice --port=4000
-pnpm run start:plots --port=5001
-pnpm run start:gateway --service=4000 --lots=5001
+npm run start:microservice -- --port=4000
+npm run start:plots -- --port=5001
+npm run start:gateway -- --service=4000 --lots=5001
 ```
 
 Na `v2/` e na `v3/`, os nomes seguem o componente, e o serviço de anomalias e a FOG completam o fluxo:
 
 ```bash
-pnpm run start:average --port=4000
-pnpm run start:anomaly --port=4100
-pnpm run start:plot --port=5001
-pnpm run start:gateway --average=4000 --plots=5001
-pnpm run start:fog --gateways=8080 --anomaly=4100
+npm run start:average -- --port=4000
+npm run start:anomaly -- --port=4100
+npm run start:plot -- --port=5001
+npm run start:gateway -- --average=4000 --plots=5001
+npm run start:fog -- --gateways=8080 --anomaly=4100
 ```
 
 Consulte o README de cada versão para parâmetros e exemplos em máquinas diferentes. Use portas distintas se executar mais de uma versão simultaneamente.
