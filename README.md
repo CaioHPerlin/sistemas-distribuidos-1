@@ -36,7 +36,7 @@ Na `v2/` e na `v3/`, os nomes seguem o componente, e o serviço de anomalias e a
 npm run start:average -- --port=4000
 npm run start:anomaly -- --port=4100
 npm run start:plot -- --port=5001
-npm run start:gateway -- --average=4000 --plots=5001
+npm run start:gateway -- --plots=5001
 npm run start:fog -- --gateways=8080 --anomaly=4100
 ```
 

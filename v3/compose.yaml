@@ -43,9 +43,6 @@ services:
       - dist/gateway/main.js
       - --plots=plot-a1:5001,plot-a2:5002,plot-a3:5003
       - --average=average:4000
-      - --port=8080
-      - --window-ms=5000
-      - --publish-ms=5000
     depends_on: [plot-a1, plot-a2, plot-a3, average]
 
   gateway-b:
@@ -55,9 +52,6 @@ services:
       - dist/gateway/main.js
       - --plots=plot-b1:5001,plot-b2:5002,plot-b3:5003
       - --average=average:4000
-      - --port=8080
-      - --window-ms=5000
-      - --publish-ms=5000
     depends_on: [plot-b1, plot-b2, plot-b3, average]
 
   kafka:

@@ -7,7 +7,7 @@ import { startGatewayServer } from './server.js'
 function main(): void {
   const { values } = parseArgs({
     options: {
-      average: { type: 'string' },
+      average: { type: 'string', default: '4000' },
       plots: { type: 'string' },
       port: { type: 'string', default: '8080' },
       'window-ms': { type: 'string', default: '5000' },
@@ -19,7 +19,7 @@ function main(): void {
   const clientOnly = values['client-only']
   const serverOnly = values['server-only']
   const plots = parseAddressList(values.plots ?? '')
-  const average = parseAddress(values.average ?? '')
+  const average = parseAddress(values.average)
   const port = Number(values.port)
   const windowMs = Number(values['window-ms'])
   const publishMs = Number(values['publish-ms'])
@@ -27,7 +27,7 @@ function main(): void {
     !values.plots ||
     !plots ||
     (clientOnly && serverOnly) ||
-    (!serverOnly && !average) ||
+    !average ||
     !Number.isInteger(port) ||
     port < 1 ||
     port > 65535 ||
@@ -37,7 +37,7 @@ function main(): void {
     publishMs < 100
   ) {
     console.error(
-      'Uso: gateway --plots=<host:porta,...> [--average=host:porta] [--port=8080] [--window-ms=5000] [--publish-ms=5000] [--client-only|--server-only]',
+      'Uso: gateway --plots=<host:porta,...> [--average=4000] [--port=8080] [--window-ms=5000] [--publish-ms=5000] [--client-only|--server-only]',
     )
     process.exitCode = 1
     return
@@ -49,7 +49,7 @@ function main(): void {
     .join('-')
   const database = new GatewayDatabase(`data/gateway-${ports}.sqlite`)
   if (!clientOnly) startGatewayServer(port, database, publishMs)
-  if (serverOnly || !average) return
+  if (serverOnly) return
 
   const client = new GatewayClient(database, average, windowMs, publishMs)
   for (const plot of plots) client.connectToPlot(plot)
