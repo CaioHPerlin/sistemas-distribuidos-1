@@ -160,6 +160,8 @@ A página tem duas abas. **Médias** é uma tabela com todas as médias que cheg
 - `GET /api/actuators` — estado atual (`on`/`off`) de cada dispositivo por talhão (`plot`, `gateway`).
 - `GET /api/actuators/events` — histórico de acionamentos (`plot`, `gateway`, `device`, `state`, `from`, `to`, `limit`, `offset`).
 
+Erros seguem um contrato único (`src/cloud/api/errors.ts`): toda resposta 4xx/5xx tem o corpo `{ "error": { "code": "...", "message": "..." } }`, com `code` entre `invalid_query` (400, parâmetro inválido), `bad_request` (400, requisição malformada), `not_found` (404, rota ou talhão inexistente) e `internal_error` (500). Mensagens internas, como erros de SQL ou de conexão, nunca saem da API: um erro inesperado responde `internal_error` com texto genérico, e o detalhe vai só para o log do servidor. `GET /health` é a exceção: responde 200 ou 503 com `{ status, database, timestamp }`.
+
 ## Contratos e máquinas diferentes
 
 As leituras usam o contrato de `src/plot/protocol.ts`: um horário e um mapa `measurements` de grandeza para `{ value, unit }`. A lista `SENSORS` em `src/plot/sensors.ts` define as grandezas, unidades e faixas simuladas.

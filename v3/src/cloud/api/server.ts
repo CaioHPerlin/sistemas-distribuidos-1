@@ -1,13 +1,13 @@
 import cors from '@fastify/cors'
 import Fastify, { type FastifyInstance } from 'fastify'
+import { logError } from '../../common/logger.js'
 import { registerDashboard } from './dashboard.js'
 import type { ApiDatabase } from './database.js'
+import { ApiError, invalidQuery, notFound } from './errors.js'
 
 export interface ApiServerOptions {
   corsOrigin?: string | undefined
 }
-
-class QueryValidationError extends Error {}
 
 function parseBoundedInt(
   raw: string | undefined,
@@ -19,9 +19,7 @@ function parseBoundedInt(
   if (raw === undefined || raw === '') return defaultValue
   const parsed = Number(raw)
   if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
-    throw new QueryValidationError(
-      `Parâmetro '${name}' inválido: esperado inteiro entre ${min} e ${max}`,
-    )
+    throw invalidQuery(`Parâmetro '${name}' inválido: esperado inteiro entre ${min} e ${max}`)
   }
   return parsed
 }
@@ -30,7 +28,7 @@ function parseOptionalDate(raw: string | undefined, name: string): Date | undefi
   if (raw === undefined || raw === '') return undefined
   const timestamp = Date.parse(raw)
   if (Number.isNaN(timestamp)) {
-    throw new QueryValidationError(`Parâmetro '${name}' inválido: data ISO esperada`)
+    throw invalidQuery(`Parâmetro '${name}' inválido: data ISO esperada`)
   }
   return new Date(timestamp)
 }
@@ -39,19 +37,19 @@ function parseOptionalBoolean(raw: string | undefined, name: string): boolean | 
   if (raw === undefined || raw === '') return undefined
   if (raw === 'true') return true
   if (raw === 'false') return false
-  throw new QueryValidationError(`Parâmetro '${name}' inválido: esperado 'true' ou 'false'`)
+  throw invalidQuery(`Parâmetro '${name}' inválido: esperado 'true' ou 'false'`)
 }
 
 function parseOptionalOrder(raw: string | undefined): 'asc' | 'desc' {
   if (raw === undefined || raw === '') return 'desc'
   if (raw === 'asc' || raw === 'desc') return raw
-  throw new QueryValidationError("Parâmetro 'order' inválido: esperado 'asc' ou 'desc'")
+  throw invalidQuery("Parâmetro 'order' inválido: esperado 'asc' ou 'desc'")
 }
 
 function parseOptionalState(raw: string | undefined): 'on' | 'off' | undefined {
   if (raw === undefined || raw === '') return undefined
   if (raw === 'on' || raw === 'off') return raw
-  throw new QueryValidationError("Parâmetro 'state' inválido: esperado 'on' ou 'off'")
+  throw invalidQuery("Parâmetro 'state' inválido: esperado 'on' ou 'off'")
 }
 
 function optionalString(raw: string | undefined): string | undefined {
@@ -96,13 +94,26 @@ export async function createApiServer(
     origin: corsOrigin === '*' ? true : corsOrigin.split(',').map((entry) => entry.trim()),
   })
 
-  app.setErrorHandler((error, _request, reply) => {
-    if (error instanceof QueryValidationError) {
-      return reply.code(400).send({ error: error.message })
+  // Todas as respostas de erro seguem ErrorBody (errors.ts).
+  app.setErrorHandler((error, request, reply) => {
+    if (error instanceof ApiError) return reply.code(error.status).send(error.toBody())
+    const status = (error as { statusCode?: number }).statusCode
+    if (status !== undefined && status >= 400 && status < 500) {
+      // Erro do próprio Fastify ao ler a requisição (ex.: cabeçalho ou corpo inválido).
+      return reply.code(400).send(new ApiError(400, 'bad_request', 'Requisição inválida').toBody())
     }
-    const message = error instanceof Error ? error.message : 'Erro interno do servidor'
-    return reply.code(500).send({ error: message })
+    logError('Api', 'Server', `${request.method} ${request.url}`, error)
+    return reply
+      .code(500)
+      .send(new ApiError(500, 'internal_error', 'Erro interno do servidor').toBody())
   })
+  app.setNotFoundHandler((request, reply) =>
+    reply
+      .code(404)
+      .send(
+        notFound(`Rota ${request.method} ${request.url.split('?')[0]} não encontrada`).toBody(),
+      ),
+  )
 
   registerDashboard(app)
 
@@ -134,14 +145,10 @@ export async function createApiServer(
 
   app.get<{ Params: { gateway: string; plotAddress: string } }>(
     '/api/plots/:gateway/:plotAddress',
-    async (request, reply) => {
+    async (request) => {
       const { gateway, plotAddress } = request.params
       const plot = await database.getPlot(gateway, plotAddress)
-      if (!plot) {
-        return reply
-          .code(404)
-          .send({ error: `Talhão '${plotAddress}' do gateway '${gateway}' não encontrado` })
-      }
+      if (!plot) throw notFound(`Talhão '${plotAddress}' do gateway '${gateway}' não encontrado`)
       return plot
     },
   )

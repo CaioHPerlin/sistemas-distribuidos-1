@@ -70,7 +70,11 @@ async function get(path, params = {}) {
     if (value !== '') query.set(key, String(value))
   }
   const response = await fetch(`${path}?${query}`)
-  if (!response.ok) throw new Error(`${path}: HTTP ${response.status}`)
+  if (!response.ok) {
+    // Erros da API seguem { error: { code, message } } (src/cloud/api/errors.ts).
+    const body = await response.json().catch(() => undefined)
+    throw new Error(`${path}: ${body?.error?.message ?? `HTTP ${response.status}`}`)
+  }
   return response.json()
 }
 
