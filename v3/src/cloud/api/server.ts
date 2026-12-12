@@ -129,14 +129,15 @@ export async function createApiServer(
     return database.getPlots()
   })
 
-  app.get<{ Params: { plotAddress: string } }>(
-    '/api/plots/:plotAddress',
+  app.get<{ Params: { gateway: string; plotAddress: string } }>(
+    '/api/plots/:gateway/:plotAddress',
     async (request, reply) => {
-      const plot = await database.getPlot(request.params.plotAddress)
+      const { gateway, plotAddress } = request.params
+      const plot = await database.getPlot(gateway, plotAddress)
       if (!plot) {
         return reply
           .code(404)
-          .send({ error: `Talhão '${request.params.plotAddress}' não encontrado` })
+          .send({ error: `Talhão '${plotAddress}' do gateway '${gateway}' não encontrado` })
       }
       return plot
     },

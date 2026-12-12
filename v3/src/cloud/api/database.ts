@@ -146,7 +146,7 @@ export class ApiDatabase {
         last_update: Date | string | null
       }>(`
         SELECT
-          COUNT(DISTINCT plot_address)::int AS total_plots,
+          COUNT(DISTINCT (gateway, plot_address))::int AS total_plots,
           COUNT(DISTINCT gateway)::int AS total_gateways,
           COUNT(*)::int AS total_averages,
           COUNT(*) FILTER (WHERE anomalous)::int AS total_anomalies,
@@ -183,10 +183,13 @@ export class ApiDatabase {
     }
   }
 
-  async getPlots(plotAddressFilter?: string): Promise<PlotSummary[]> {
-    const params: unknown[] = []
-    const whereClause = plotAddressFilter ? 'WHERE plot_address = $1' : ''
-    if (plotAddressFilter) params.push(plotAddressFilter)
+  /**
+   * Um talhão é identificado pelo par (gateway, endereço): dois gateways podem
+   * ter talhões no mesmo endereço (ex.: `127.0.0.1:5001` em máquinas diferentes).
+   */
+  async getPlots(only?: { gateway: string; plotAddress: string }): Promise<PlotSummary[]> {
+    const params: unknown[] = only ? [only.gateway, only.plotAddress] : []
+    const whereClause = only ? 'WHERE gateway = $1 AND plot_address = $2' : ''
 
     const [metricsResult, actuatorsResult] = await Promise.all([
       this.pool.query<{
@@ -300,8 +303,8 @@ export class ApiDatabase {
     return result
   }
 
-  async getPlot(plotAddress: string): Promise<PlotSummary | undefined> {
-    const plots = await this.getPlots(plotAddress)
+  async getPlot(gateway: string, plotAddress: string): Promise<PlotSummary | undefined> {
+    const plots = await this.getPlots({ gateway, plotAddress })
     return plots[0]
   }
 

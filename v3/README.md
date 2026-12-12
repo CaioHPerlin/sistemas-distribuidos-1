@@ -152,8 +152,8 @@ Com `pnpm`, também é possível executar diretamente sem `--` (por exemplo `pnp
 ### Endpoints da API
 
 - `GET /health` — status da API e conexão com o PostgreSQL.
-- `GET /api/summary` — contadores gerais (talhões, gateways, médias, anomalias, atuadores ligados).
-- `GET /api/plots` e `GET /api/plots/:plotAddress` — últimas métricas e estado atual dos atuadores por talhão.
+- `GET /api/summary` — contadores gerais (talhões distintos por gateway, gateways, médias, anomalias, atuadores ligados).
+- `GET /api/plots` e `GET /api/plots/:gateway/:plotAddress` — últimas métricas e estado atual dos atuadores por talhão. Um talhão é identificado pelo gateway e pelo endereço, pois gateways diferentes podem ter talhões no mesmo endereço.
 - `GET /api/averages` — histórico de médias com filtros `plot`, `gateway`, `metric`, `anomalous`, `from`, `to`, `order`, `limit`, `offset`.
 - `GET /api/anomalies` — histórico de médias anômalas (mesmos filtros).
 - `GET /api/actuators` — estado atual (`on`/`off`) de cada dispositivo por talhão (`plot`, `gateway`).
