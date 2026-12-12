@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { createConnection } from 'node:net'
 import * as grpc from '@grpc/grpc-js'
 import { formatAddress, type Address } from '../common/address.js'
@@ -115,7 +116,9 @@ export class FogClient {
     result: Awaited<ReturnType<typeof check>>,
   ): Promise<void> {
     const plot = record.plot_address
+    // event_id: chave de deduplicação na nuvem (ver EventId em src/common/kafka.ts).
     await this.publisher.publishAverage({
+      event_id: randomUUID(),
       gateway,
       plot_address: plot,
       metric: record.metric,
@@ -128,6 +131,7 @@ export class FogClient {
     })
     for (const action of result.actions) {
       await this.publisher.publishActuator({
+        event_id: randomUUID(),
         gateway,
         plot_address: plot,
         action,

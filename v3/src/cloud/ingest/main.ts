@@ -49,6 +49,12 @@ async function main(): Promise<void> {
   await retryForever('Ingest', 'Client', 'postgres', 'Banco indisponível', () => database.migrate())
   log('Ingest', 'Client', 'postgres', 'Migrações aplicadas')
 
+  /**
+   * Grava um evento, repetindo a cada 2 s até conseguir; o offset só avança depois.
+   * Limitação aceita neste projeto acadêmico: uma mensagem que nunca pode ser gravada
+   * (erro do banco que não seja de conexão) trava a sua partição. Num sistema real, ela
+   * iria, após algumas tentativas, para um tópico de mensagens com falha (dead letter).
+   */
   const persist = (description: string, save: () => Promise<boolean>): Promise<boolean> => {
     let inserted = false
     return retryForever(
@@ -61,6 +67,10 @@ async function main(): Promise<void> {
       },
     ).then(() => inserted)
   }
+
+  // Nenhum descarte é silencioso: duplicatas também aparecem no log.
+  const duplicate = (eventId: string): void =>
+    log('Ingest', 'Server', label, `Evento ${eventId} já gravado (reentrega do Kafka); ignorado`)
 
   log(
     'Ingest',
@@ -83,7 +93,10 @@ async function main(): Promise<void> {
         const inserted = await persist(`média de ${event.plot_address}`, () =>
           database.saveAverage(message.partition, message.offset, event),
         )
-        if (!inserted) return
+        if (!inserted) {
+          duplicate(event.event_id)
+          return
+        }
         log(
           'Ingest',
           'Server',
@@ -95,7 +108,10 @@ async function main(): Promise<void> {
         const inserted = await persist(`acionamento de ${event.plot_address}`, () =>
           database.saveActuator(message.partition, message.offset, event),
         )
-        if (!inserted) return
+        if (!inserted) {
+          duplicate(event.event_id)
+          return
+        }
         log(
           'Ingest',
           'Server',

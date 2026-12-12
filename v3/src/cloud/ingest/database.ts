@@ -22,10 +22,15 @@ export class IngestDatabase {
     await migrate(this.db, { migrationsFolder: MIGRATIONS_FOLDER })
   }
 
+  /**
+   * Grava a média. Devolve `false` se o `event_id` já existe, ou seja, se é uma
+   * reentrega do Kafka (ex.: a ingestão caiu antes de confirmar o offset).
+   */
   async saveAverage(partition: number, offset: bigint, event: AverageEvent): Promise<boolean> {
     const rows = await this.db
       .insert(averages)
       .values({
+        eventId: event.event_id,
         kafkaPartition: partition,
         kafkaOffset: Number(offset),
         gateway: event.gateway,
@@ -38,15 +43,17 @@ export class IngestDatabase {
         anomalous: event.anomalous,
         reason: event.reason,
       })
-      .onConflictDoNothing()
+      .onConflictDoNothing({ target: averages.eventId })
       .returning({ id: averages.id })
     return rows.length > 0
   }
 
+  /** Grava o acionamento; `false` se o `event_id` já existe (reentrega). */
   async saveActuator(partition: number, offset: bigint, event: ActuatorEvent): Promise<boolean> {
     const rows = await this.db
       .insert(actuatorEvents)
       .values({
+        eventId: event.event_id,
         kafkaPartition: partition,
         kafkaOffset: Number(offset),
         gateway: event.gateway,
@@ -54,7 +61,7 @@ export class IngestDatabase {
         action: event.action,
         occurredAt: new Date(event.occurred_at),
       })
-      .onConflictDoNothing()
+      .onConflictDoNothing({ target: actuatorEvents.eventId })
       .returning({ id: actuatorEvents.id })
     return rows.length > 0
   }

@@ -5,7 +5,21 @@ import { log, logError } from './logger.js'
 export const AVERAGES_TOPIC = 'averages'
 export const ACTUATORS_TOPIC = 'actuators'
 
-export interface AverageEvent {
+/**
+ * Todo evento leva um `event_id` (UUID) gerado pela FOG ao publicar. É ele, e não a
+ * posição no Kafka (partição + offset), que a nuvem usa para descartar duplicatas.
+ *
+ * Por quê: o offset só é único enquanto o tópico existir. Se o broker for recriado
+ * (ex.: `docker compose down` sem volume) e o PostgreSQL mantiver os dados, os offsets
+ * recomeçam em 0 e colidem com linhas antigas. Com a posição como chave, a ingestão
+ * tomava cada evento novo por uma reentrega e o descartava sem aviso. Um id criado
+ * pelo produtor só se repete numa reentrega de verdade (mesma mensagem lida de novo).
+ */
+export interface EventId {
+  event_id: string
+}
+
+export interface AverageEvent extends EventId {
   gateway: string
   plot_address: string
   metric: string
@@ -17,7 +31,7 @@ export interface AverageEvent {
   reason: string
 }
 
-export interface ActuatorEvent {
+export interface ActuatorEvent extends EventId {
   gateway: string
   plot_address: string
   action: string
@@ -27,7 +41,9 @@ export interface ActuatorEvent {
 export function isAverageEvent(value: unknown): value is AverageEvent {
   const event = value as AverageEvent | null
   return (
-    typeof event?.gateway === 'string' &&
+    typeof event?.event_id === 'string' &&
+    event.event_id !== '' &&
+    typeof event.gateway === 'string' &&
     typeof event.plot_address === 'string' &&
     typeof event.metric === 'string' &&
     Number.isFinite(event.value) &&
@@ -43,7 +59,9 @@ export function isAverageEvent(value: unknown): value is AverageEvent {
 export function isActuatorEvent(value: unknown): value is ActuatorEvent {
   const event = value as ActuatorEvent | null
   return (
-    typeof event?.gateway === 'string' &&
+    typeof event?.event_id === 'string' &&
+    event.event_id !== '' &&
+    typeof event.gateway === 'string' &&
     typeof event.plot_address === 'string' &&
     typeof event.action === 'string' &&
     typeof event.occurred_at === 'string' &&
