@@ -9,7 +9,8 @@
  *   state: 'on' | 'off', occurredAt: string }} ActuatorEvent
  * @typedef {{ gateway: string, plotAddress: string, device: string, state: 'on' | 'off',
  *   occurredAt: string }} ActuatorState
- * @typedef {{ gateway: string, plotAddress: string, latestMetrics: { metric: string }[] }} Plot
+ * @typedef {{ gateway: string, plotAddress: string, latestMetrics: { metric: string }[],
+ *   actuators: { device: string }[] }} Plot
  * @typedef {{ totalPlots: number, totalGateways: number, totalAverages: number,
  *   totalAnomalies: number, activeActuators: number }} Summary
  */
@@ -37,21 +38,24 @@ function byId(id, type) {
   return element
 }
 
-const view = byId('view', HTMLSelectElement)
 const plotSelect = byId('plot', HTMLSelectElement)
 const metricSelect = byId('metric', HTMLSelectElement)
+const deviceSelect = byId('device', HTMLSelectElement)
 const anomalousOnly = byId('anomalous', HTMLInputElement)
 const autoRefresh = byId('auto', HTMLInputElement)
 const summary = byId('summary', HTMLElement)
 const status = byId('status', HTMLElement)
-const thead = byId('thead', HTMLElement)
-const tbody = byId('tbody', HTMLElement)
+const averagesTable = byId('averages-table', HTMLTableElement)
+const statesTable = byId('states-table', HTMLTableElement)
+const eventsTable = byId('events-table', HTMLTableElement)
 const pageInfo = byId('page-info', HTMLElement)
 const prev = byId('prev', HTMLButtonElement)
 const next = byId('next', HTMLButtonElement)
 const charts = byId('charts', HTMLDetailsElement)
 const chartsBody = byId('charts-body', HTMLElement)
 
+/** Aba aberta, guardada no endereço (`#medias` ou `#atuadores`). */
+let tab = location.hash === '#atuadores' ? 'actuators' : 'averages'
 let offset = 0
 let optionsKey = ''
 let busy = false
@@ -104,10 +108,13 @@ function row(tag, cells, className = '') {
 }
 
 /**
+ * @param {HTMLTableElement} table
  * @param {Cell[]} columns
  * @param {{ cells: (string | number)[], className?: string }[]} rows
  */
-function renderTable(columns, rows) {
+function renderTable(table, columns, rows) {
+  const thead = table.tHead ?? table.createTHead()
+  const tbody = table.tBodies[0] ?? table.createTBody()
   thead.replaceChildren(row('th', columns))
   if (rows.length === 0) {
     const td = document.createElement('td')
@@ -146,17 +153,19 @@ async function loadSummary() {
     `(${s.totalAnomalies} anômalas) · ${s.activeActuators} atuadores ligados`
 }
 
-/** Preenche os filtros de talhão e grandeza sem perder a escolha atual. */
+/** Preenche os filtros de talhão, grandeza e dispositivo sem perder a escolha atual. */
 async function loadOptions() {
   /** @type {Plot[]} */
   const plots = await get('/api/plots')
   const metrics = [...new Set(plots.flatMap((p) => p.latestMetrics.map((m) => m.metric)))].sort()
-  const key = JSON.stringify([plots.map((p) => [p.gateway, p.plotAddress]), metrics])
+  const devices = [...new Set(plots.flatMap((p) => p.actuators.map((a) => a.device)))].sort()
+  const key = JSON.stringify([plots.map((p) => [p.gateway, p.plotAddress]), metrics, devices])
   if (key === optionsKey) return
   optionsKey = key
 
   const plot = plotSelect.value
   const metric = metricSelect.value
+  const device = deviceSelect.value
   /** @type {Map<string, HTMLOptGroupElement>} */
   const groups = new Map()
   for (const p of plots) {
@@ -170,83 +179,93 @@ async function loadOptions() {
   }
   plotSelect.replaceChildren(new Option('Todos', ''), ...groups.values())
   metricSelect.replaceChildren(new Option('Todas', ''), ...metrics.map((m) => new Option(m, m)))
+  deviceSelect.replaceChildren(new Option('Todos', ''), ...devices.map((d) => new Option(d, d)))
   plotSelect.value = plot
   metricSelect.value = metric
+  deviceSelect.value = device
 }
 
-async function loadTable() {
+async function loadAverages() {
   const { gateway, plot } = selectedPlot()
-  const averagesView = view.value === 'averages'
-  metricSelect.disabled = !averagesView
-  anomalousOnly.disabled = !averagesView
+  /** @type {Page<Average>} */
+  const page = await get('/api/averages', {
+    gateway,
+    plot,
+    metric: metricSelect.value,
+    anomalous: anomalousOnly.checked ? 'true' : '',
+    limit: PAGE_SIZE,
+    offset,
+  })
+  renderTable(
+    averagesTable,
+    [
+      { text: 'Horário' },
+      { text: 'Gateway' },
+      { text: 'Talhão' },
+      { text: 'Grandeza' },
+      { text: 'Valor', numeric: true },
+      { text: 'Amostras', numeric: true },
+      { text: 'Situação' },
+    ],
+    page.data.map((a) => ({
+      cells: [
+        time(a.calculatedAt),
+        a.gateway,
+        a.plotAddress,
+        a.metric,
+        `${number(a.value)} ${a.unit}`,
+        a.sampleCount,
+        a.anomalous ? a.reason : 'normal',
+      ],
+      className: a.anomalous ? 'anomalous' : '',
+    })),
+  )
+  renderPager(page.total)
+}
 
-  if (averagesView) {
-    /** @type {Page<Average>} */
-    const page = await get('/api/averages', {
-      gateway,
-      plot,
-      metric: metricSelect.value,
-      anomalous: anomalousOnly.checked ? 'true' : '',
-      limit: PAGE_SIZE,
-      offset,
-    })
-    renderTable(
-      [
-        { text: 'Horário' },
-        { text: 'Gateway' },
-        { text: 'Talhão' },
-        { text: 'Grandeza' },
-        { text: 'Valor', numeric: true },
-        { text: 'Amostras', numeric: true },
-        { text: 'Situação' },
-      ],
-      page.data.map((a) => ({
-        cells: [
-          time(a.calculatedAt),
-          a.gateway,
-          a.plotAddress,
-          a.metric,
-          `${number(a.value)} ${a.unit}`,
-          a.sampleCount,
-          a.anomalous ? a.reason : 'normal',
-        ],
-        className: a.anomalous ? 'anomalous' : '',
+/** Estado atual de cada dispositivo e, abaixo, o histórico de ações (paginado). */
+async function loadActuators() {
+  const { gateway, plot } = selectedPlot()
+  const device = deviceSelect.value
+  /** @type {[ActuatorState[], Page<ActuatorEvent>]} */
+  const [states, page] = await Promise.all([
+    get('/api/actuators', { gateway, plot }),
+    get('/api/actuators/events', { gateway, plot, device, limit: PAGE_SIZE, offset }),
+  ])
+  const columns = [{ text: 'Gateway' }, { text: 'Talhão' }, { text: 'Dispositivo' }]
+  renderTable(
+    statesTable,
+    [...columns, { text: 'Estado' }, { text: 'Desde' }],
+    states
+      .filter((s) => !device || s.device === device)
+      .map((s) => ({
+        cells: [s.gateway, s.plotAddress, s.device, onOff(s.state), time(s.occurredAt)],
+        className: s.state === 'on' ? 'on' : '',
       })),
-    )
-    renderPager(page.total)
-  } else if (view.value === 'events') {
-    /** @type {Page<ActuatorEvent>} */
-    const page = await get('/api/actuators/events', { gateway, plot, limit: PAGE_SIZE, offset })
-    renderTable(
-      [
-        { text: 'Horário' },
-        { text: 'Gateway' },
-        { text: 'Talhão' },
-        { text: 'Dispositivo' },
-        { text: 'Ação' },
+  )
+  renderTable(
+    eventsTable,
+    [{ text: 'Horário' }, ...columns, { text: 'Ação' }],
+    page.data.map((e) => ({
+      cells: [
+        time(e.occurredAt),
+        e.gateway,
+        e.plotAddress,
+        e.device,
+        e.state === 'on' ? 'ligar' : 'desligar',
       ],
-      page.data.map((e) => ({
-        cells: [time(e.occurredAt), e.gateway, e.plotAddress, e.device, onOff(e.state)],
-      })),
-    )
-    renderPager(page.total)
-  } else {
-    /** @type {ActuatorState[]} */
-    const states = await get('/api/actuators', { gateway, plot })
-    renderTable(
-      [
-        { text: 'Desde' },
-        { text: 'Gateway' },
-        { text: 'Talhão' },
-        { text: 'Dispositivo' },
-        { text: 'Estado' },
-      ],
-      states.map((s) => ({
-        cells: [time(s.occurredAt), s.gateway, s.plotAddress, s.device, onOff(s.state)],
-      })),
-    )
-    offset = 0
-    renderPager(states.length)
+    })),
+  )
+  renderPager(page.total)
+}
+
+/** Mostra só os elementos da aba aberta (`data-tab`). */
+function showTab() {
+  for (const element of document.querySelectorAll('[data-tab]')) {
+    if (!(element instanceof HTMLElement)) continue
+    const own = element.dataset.tab === tab
+    if (element instanceof HTMLAnchorElement) element.classList.toggle('active', own)
+    else element.hidden = !own
   }
 }
 
@@ -314,7 +333,7 @@ function lineChart(points) {
 
 /** Um gráfico por grandeza do talhão escolhido. Só consulta a API com a seção aberta. */
 async function loadCharts() {
-  if (!charts.open) return
+  if (!charts.open || tab !== 'averages') return
   const { gateway, plot } = selectedPlot()
   if (!plot) {
     chartsBody.textContent = 'Escolha um talhão para ver os gráficos.'
@@ -353,7 +372,8 @@ async function refresh() {
   busy = true
   try {
     await Promise.all([loadSummary(), loadOptions()])
-    await Promise.all([loadTable(), loadCharts()])
+    if (tab === 'averages') await Promise.all([loadAverages(), loadCharts()])
+    else await loadActuators()
     status.textContent = `Atualizado às ${new Date().toLocaleTimeString('pt-BR')}`
     status.className = ''
   } catch (error) {
@@ -364,7 +384,13 @@ async function refresh() {
   }
 }
 
-for (const control of [view, plotSelect, metricSelect, anomalousOnly]) {
+window.addEventListener('hashchange', () => {
+  tab = location.hash === '#atuadores' ? 'actuators' : 'averages'
+  offset = 0
+  showTab()
+  void refresh()
+})
+for (const control of [plotSelect, metricSelect, anomalousOnly, deviceSelect]) {
   control.addEventListener('change', () => {
     offset = 0
     void refresh()
@@ -383,4 +409,5 @@ setInterval(() => {
   if (autoRefresh.checked && !document.hidden) void refresh()
 }, REFRESH_MS)
 
+showTab()
 void refresh()

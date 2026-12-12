@@ -146,7 +146,7 @@ npm run start:api -- --database-url=postgres://farm:farm@127.0.0.1:5432/farm
 
 O dashboard é servido pela própria API, em `http://localhost:3000` (local ou no Docker Compose). São três arquivos estáticos em `dashboard/` (`index.html`, `app.js` e `style.css`), sem dependências nem build próprios: o `npm run build` só confere os tipos de `app.js` (JavaScript com JSDoc, via `dashboard/tsconfig.json`) e o `npm run format:check` confere a formatação, ambos também no CI.
 
-A página é uma tabela com tudo o que chegou à nuvem, atualizada a cada 5 s e paginada de 100 em 100. O seletor "Exibir" alterna entre médias, acionamentos e o estado atual dos atuadores; os filtros escolhem talhão (agrupado por gateway), grandeza e só anomalias. Médias anômalas aparecem destacadas, com o motivo. A seção "Gráficos", fechada por padrão, mostra as últimas 60 médias de cada grandeza do talhão escolhido, com os pontos anômalos em vermelho.
+A página tem duas abas. **Médias** é uma tabela com todas as médias que chegaram à nuvem, paginada de 100 em 100, com filtros de talhão (agrupado por gateway), grandeza e só anomalias; médias anômalas aparecem destacadas, com o motivo. A seção "Gráficos", fechada por padrão, mostra as últimas 60 médias de cada grandeza do talhão escolhido, com os pontos anômalos em vermelho. **Atuadores** mostra o estado atual de cada dispositivo por talhão e, abaixo, o histórico das ações enviadas aos atuadores (ligar/desligar), com filtros de talhão e dispositivo. A aba aberta fica no endereço (`#medias` ou `#atuadores`), e os dados são atualizados a cada 5 s.
 
 ### Endpoints da API
 

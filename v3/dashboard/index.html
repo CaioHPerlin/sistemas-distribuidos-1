@@ -14,42 +14,48 @@
       <p id="status">Carregando…</p>
     </header>
 
+    <nav class="tabs">
+      <a href="#medias" data-tab="averages">Médias</a>
+      <a href="#atuadores" data-tab="actuators">Atuadores</a>
+    </nav>
+
     <form class="filters" onsubmit="return false">
-      <label>
-        Exibir
-        <select id="view">
-          <option value="averages">Médias</option>
-          <option value="events">Acionamentos</option>
-          <option value="actuators">Atuadores (estado atual)</option>
-        </select>
-      </label>
       <label>
         Talhão
         <select id="plot">
           <option value="">Todos</option>
         </select>
       </label>
-      <label>
+      <label data-tab="averages">
         Grandeza
         <select id="metric">
           <option value="">Todas</option>
         </select>
       </label>
-      <label><input type="checkbox" id="anomalous" /> Só anomalias</label>
+      <label data-tab="averages"><input type="checkbox" id="anomalous" /> Só anomalias</label>
+      <label data-tab="actuators">
+        Dispositivo
+        <select id="device">
+          <option value="">Todos</option>
+        </select>
+      </label>
       <label><input type="checkbox" id="auto" checked /> Atualizar a cada 5 s</label>
     </form>
 
-    <details id="charts">
-      <summary>Gráficos</summary>
-      <div id="charts-body" class="charts"></div>
-    </details>
+    <section data-tab="averages">
+      <details id="charts">
+        <summary>Gráficos</summary>
+        <div id="charts-body" class="charts"></div>
+      </details>
+      <div class="table-wrap"><table id="averages-table"></table></div>
+    </section>
 
-    <div class="table-wrap">
-      <table>
-        <thead id="thead"></thead>
-        <tbody id="tbody"></tbody>
-      </table>
-    </div>
+    <section data-tab="actuators">
+      <h2>Estado atual</h2>
+      <div class="table-wrap"><table id="states-table"></table></div>
+      <h2>Ações enviadas aos atuadores</h2>
+      <div class="table-wrap"><table id="events-table"></table></div>
+    </section>
 
     <nav class="pager">
       <button id="prev" type="button">Anterior</button>
