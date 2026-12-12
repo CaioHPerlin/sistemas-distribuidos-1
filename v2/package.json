@@ -12,7 +12,8 @@
     "start:average": "node dist/services/average/main.js",
     "start:anomaly": "node dist/services/anomaly/main.js",
     "start:fog": "node dist/fog/main.js",
-    "format": "prettier --write \"src/**/*.ts\""
+    "format": "prettier --write \"src/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.ts\""
   },
   "repository": {
     "type": "git",

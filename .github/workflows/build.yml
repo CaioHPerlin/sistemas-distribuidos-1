@@ -33,6 +33,8 @@ jobs:
       # Falha se package-lock.json estiver fora de sincronia com package.json.
       - run: npm ci --no-audit --no-fund
 
+      # Na v3, também confere os tipos do dashboard (dashboard/tsconfig.json).
       - run: npm run build
 
-      - run: npx prettier --check "src/**/*.ts"
+      # Cada versão define o que é formatado (na v3, src/ e dashboard/).
+      - run: npm run format:check
