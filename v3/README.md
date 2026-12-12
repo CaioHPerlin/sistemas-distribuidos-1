@@ -88,9 +88,9 @@ export const LIMITS: Limits = {
 - `device` é o dispositivo do talhão que deve ser ligado enquanto a grandeza estiver fora da faixa. Uma regra sem `device`, como `rainfall` acima, só alerta.
 - `off` é o valor em que o dispositivo desliga (histerese). No exemplo, a irrigação liga com umidade abaixo de 30% e só desliga acima de 40%; sem `off`, desliga ao voltar ao próprio limite. Use um único limite (`min` ou `max`) nas regras com `device`.
 
-Para uma nova grandeza com reação, basta uma linha, por exemplo `wind: { max: 60, device: 'windbreak' }`.
+Para uma nova grandeza com reação, basta uma linha, por exemplo `wind: { max: 60, device: 'windbreak' }`. Várias grandezas podem usar o mesmo dispositivo (por exemplo, temperatura alta e umidade baixa ligando `irrigation`): cada regra decide, com sua própria histerese, se quer o dispositivo ligado, e ele fica ligado enquanto qualquer uma pedir.
 
-O serviço guarda o estado de cada dispositivo por talhão e só envia um comando quando o estado precisa mudar, não a cada média. Ele espera a confirmação do atuador por até 1 s e devolve à FOG, em `actions`, só os comandos confirmados (por exemplo `irrigation:on`). Se o atuador estiver fora do ar, os alertas continuam e o comando é repetido na média seguinte. Na primeira média de cada dispositivo, o serviço envia o estado atual mesmo sem mudança, o que ressincroniza o atuador depois de um reinício.
+O serviço guarda o pedido de cada regra e o estado de cada dispositivo por talhão e só envia um comando quando o estado precisa mudar, não a cada média. Ele espera a confirmação do atuador por até 1 s e devolve à FOG, em `actions`, só os comandos confirmados (por exemplo `irrigation:on`). Se o atuador estiver fora do ar, os alertas continuam e o comando é repetido na média seguinte. Na primeira média de cada dispositivo, o serviço envia o estado atual mesmo sem mudança, o que ressincroniza o atuador depois de um reinício.
 
 `--actuator` é opcional: sem ele, o serviço só classifica as médias. As opções `--max` e `--min` sobrescrevem só os limites das grandezas informadas, mantendo `device` e `off`. O teste e2e usa esse recurso para forçar alertas e acionamentos:
 

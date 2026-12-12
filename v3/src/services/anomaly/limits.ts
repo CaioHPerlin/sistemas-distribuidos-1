@@ -16,7 +16,8 @@ export type Limits = Record<string, Limit>
 /**
  * Regras padrão do serviço de anomalias. Para alertar sobre uma nova grandeza,
  * acrescente uma linha, ex.: `wind: { max: 60 }`. Grandeza sem regra nunca é anômala.
- * Use um único limite (`min` ou `max`) nas regras com `device`.
+ * Use um único limite (`min` ou `max`) nas regras com `device`. Várias regras podem
+ * usar o mesmo `device`: ele fica ligado enquanto qualquer uma delas pedir.
  * `--max` e `--min` na linha de comando sobrescrevem só os limites.
  */
 export const LIMITS: Limits = {

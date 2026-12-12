@@ -11,8 +11,17 @@ export function startAnomalyServer(port: number, limits: Limits, actuatorAddress
   const actuator: ActuatorClient | undefined = actuatorAddress
     ? new ActuatorService(formatAddress(actuatorAddress), grpc.credentials.createInsecure())
     : undefined
-  // Estado conhecido de cada dispositivo. Chave: `<talhão>|<dispositivo>`.
+  // O que cada regra pede ao seu dispositivo (ligado?). Chave: `<talhão>|<grandeza>`.
+  const demands = new Map<string, boolean>()
+  // Estado confirmado de cada dispositivo. Chave: `<talhão>|<dispositivo>`.
   const devices = new Map<string, boolean>()
+
+  /** Várias grandezas podem usar o mesmo dispositivo: fica ligado se qualquer uma pedir. */
+  function wanted(plot: string, device: string): boolean {
+    return Object.entries(limits).some(
+      ([metric, limit]) => limit.device === device && demands.get(`${plot}|${metric}`) === true,
+    )
+  }
 
   /**
    * Decide o estado do dispositivo da regra e, se preciso, comanda o atuador.
@@ -22,10 +31,13 @@ export function startAnomalyServer(port: number, limits: Limits, actuatorAddress
     const limit = limits[metric]
     if (!actuator || !limit?.device || !plot) return []
     const { device } = limit
+    const demandKey = `${plot}|${metric}`
+    demands.set(demandKey, nextDeviceState(limit, value, demands.get(demandKey) ?? false))
+
     const key = `${plot}|${device}`
     const known = devices.get(key)
     const current = known ?? false
-    const next = nextDeviceState(limit, value, current)
+    const next = wanted(plot, device)
     // Na primeira média de um dispositivo, envia o estado mesmo sem mudança para
     // sincronizar o atuador (ex.: após reiniciar este serviço).
     if (known !== undefined && next === current) return []
