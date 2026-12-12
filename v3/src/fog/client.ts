@@ -32,12 +32,18 @@ export class FogClient {
       label,
       'Serviço de anomalias',
       'Médias recebidas não serão analisadas nem publicadas até ele voltar.',
+      'médias não analisadas',
     )
   }
 
   connectToGateway(address: Address): void {
     const label = formatAddress(address)
-    const status = new DependencyStatus(label, 'Gateway', 'Nova tentativa a cada 2 s.')
+    const status = new DependencyStatus(
+      label,
+      'Gateway',
+      'Nova tentativa a cada 2 s.',
+      'tentativas',
+    )
     const connect = (): void => {
       const socket = createConnection(address)
       let connected = false

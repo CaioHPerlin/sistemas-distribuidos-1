@@ -31,7 +31,9 @@ async function main(): Promise<void> {
     `Iniciando: anomalias em ${formatAddress(anomaly)}, Kafka em ${brokers.join(',')}`,
   )
   const publisher = new FogPublisher(createKafka(brokers, 'fog'), brokers.join(','))
-  await publisher.start()
+  // Sem await: a FOG não espera o Kafka (ver FogPublisher). Gateways, anomalias e
+  // atuadores funcionam desde já; a publicação começa quando o broker responder.
+  void publisher.start()
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => void publisher.stop().finally(() => process.exit(0)))
   }

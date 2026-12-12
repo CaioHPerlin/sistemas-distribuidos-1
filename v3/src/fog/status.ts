@@ -3,7 +3,10 @@ import { log, logError } from '../common/logger.js'
 /** Mensagem curta de um erro, sem o prefixo `Error:` nem a pilha. */
 export function describe(error: unknown): string {
   if (!(error instanceof Error)) return String(error)
-  const cause = error.cause instanceof Error ? ` (${error.cause.message})` : ''
+  const cause =
+    error.cause instanceof Error && !error.message.includes(error.cause.message)
+      ? ` (${error.cause.message})`
+      : ''
   return `${error.message}${cause}`
 }
 
@@ -13,16 +16,22 @@ export function describe(error: unknown): string {
  */
 export class DependencyStatus {
   private down = false
-  private missed = 0
+  private lost = 0
 
+  /**
+   * @param impact o que deixa de acontecer enquanto a dependência estiver fora do ar
+   * @param lostLabel o que é contado em `failed` (ex.: `eventos não publicados`)
+   */
   constructor(
     private readonly address: string,
     private readonly name: string,
     private readonly impact: string,
+    private readonly lostLabel = 'falhas',
   ) {}
 
-  failed(error: unknown): void {
-    this.missed++
+  /** @param lost quanto contar como perdido (0 para uma tentativa de conexão). */
+  failed(error: unknown, lost = 1): void {
+    this.lost += lost
     if (this.down) return
     this.down = true
     logError(
@@ -39,9 +48,10 @@ export class DependencyStatus {
       'Fog',
       'Client',
       this.address,
-      `${this.name} disponível novamente (${this.missed} falhas no período)`,
+      `${this.name} disponível novamente` +
+        (this.lost > 0 ? ` (${this.lostLabel}: ${this.lost})` : ''),
     )
     this.down = false
-    this.missed = 0
+    this.lost = 0
   }
 }

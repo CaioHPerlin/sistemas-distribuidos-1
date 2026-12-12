@@ -19,7 +19,7 @@ Fluxo:
 5. A FOG registra alertas e ações e publica no intermediário Kafka cada média (com `anomalous` e `reason`) e cada ação confirmada.
 6. Na nuvem, a ingestão assina o intermediário e grava os eventos no PostgreSQL; a API REST os expõe ao dashboard web e a clientes externos (como o app móvel).
 
-Os componentes da edge e da fog não dependem da nuvem: sem internet, alertas e atuadores continuam funcionando.
+Os componentes da edge e da fog não dependem da nuvem: sem internet, alertas e atuadores continuam funcionando. Isso inclui o próprio Kafka: a FOG não espera o broker para conectar aos gateways e, enquanto ele estiver fora do ar, segue analisando e acionando, descartando (e contando no log) os eventos que iriam para a nuvem.
 
 ### Formas de comunicação
 
@@ -61,7 +61,7 @@ npm run start:ingest -- --kafka=9092 --database-url=postgres://farm:farm@127.0.0
 npm run start:api -- --database-url=postgres://farm:farm@127.0.0.1:5432/farm
 ```
 
-O `--` separa as flags do componente das flags do npm. O Kafka e o PostgreSQL precisam estar no ar antes (veja "Intermediário Kafka e nuvem"); FOG, ingestão e API tentam reconectar a cada 2 s enquanto o broker ou o banco não subirem.
+O `--` separa as flags do componente das flags do npm. Kafka e PostgreSQL (veja "Intermediário Kafka e nuvem") podem subir depois: a FOG funciona sem o broker e começa a publicar quando ele responder, e ingestão e API tentam reconectar a cada 2 s.
 
 O gateway tenta reconectar a talhões que ainda não subiram. Outro gateway pode usar `--plots=5003 --port=8081`; inclua `8081` em `--gateways=8080,8081` na FOG. Endereços sem host usam `127.0.0.1`.
 
