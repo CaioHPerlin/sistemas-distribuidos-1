@@ -1,6 +1,7 @@
 import { parseArgs } from 'node:util'
-import { parseAddress, parseAddressList } from '../common/address.js'
+import { formatAddress, parseAddress, parseAddressList } from '../common/address.js'
 import { createKafka, parseBrokers } from '../common/kafka.js'
+import { log } from '../common/logger.js'
 import { FogClient } from './client.js'
 import { FogPublisher } from './publisher.js'
 
@@ -23,6 +24,12 @@ async function main(): Promise<void> {
     return
   }
 
+  log(
+    'Fog',
+    'Client',
+    gateways.map(formatAddress).join(','),
+    `Iniciando: anomalias em ${formatAddress(anomaly)}, Kafka em ${brokers.join(',')}`,
+  )
   const publisher = new FogPublisher(createKafka(brokers, 'fog'), brokers.join(','))
   await publisher.start()
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {

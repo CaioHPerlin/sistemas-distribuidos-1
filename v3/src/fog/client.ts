@@ -5,6 +5,7 @@ import { log, logError } from '../common/logger.js'
 import { AnomalyService, check, type AnomalyClient } from '../services/anomaly/service.js'
 import type { AverageRecord } from '../gateway/database.js'
 import type { FogPublisher } from './publisher.js'
+import { DependencyStatus } from './status.js'
 
 function isRecord(value: unknown): value is AverageRecord {
   const record = value as AverageRecord | null
@@ -18,34 +19,50 @@ function isRecord(value: unknown): value is AverageRecord {
 
 export class FogClient {
   private readonly anomaly: AnomalyClient
+  private readonly anomalyStatus: DependencyStatus
 
   constructor(
     anomalyAddress: Address,
     private readonly publisher: FogPublisher,
   ) {
-    this.anomaly = new AnomalyService(
-      formatAddress(anomalyAddress),
-      grpc.credentials.createInsecure(),
+    const label = formatAddress(anomalyAddress)
+    this.anomaly = new AnomalyService(label, grpc.credentials.createInsecure())
+    this.anomalyStatus = new DependencyStatus(
+      label,
+      'Serviço de anomalias',
+      'Médias recebidas não serão analisadas nem publicadas até ele voltar.',
     )
   }
 
   connectToGateway(address: Address): void {
     const label = formatAddress(address)
-    const socket = createConnection(address)
-    let pending = ''
-    socket.setEncoding('utf8')
-    socket.on('connect', () => log('Fog', 'Client', label, 'Conectado ao gateway'))
-    socket.on('data', (chunk: string) => {
-      pending += chunk
-      const lines = pending.split('\n')
-      pending = lines.pop() ?? ''
-      for (const line of lines) this.handleRecord(label, line)
-    })
-    socket.on('error', (error) => logError('Fog', 'Client', label, error))
-    socket.on('close', () => {
-      log('Fog', 'Client', label, 'Reconectando em 2 s')
-      setTimeout(() => this.connectToGateway(address), 2_000)
-    })
+    const status = new DependencyStatus(label, 'Gateway', 'Nova tentativa a cada 2 s.')
+    const connect = (): void => {
+      const socket = createConnection(address)
+      let connected = false
+      let pending = ''
+      socket.setEncoding('utf8')
+      socket.on('connect', () => {
+        connected = true
+        status.succeeded()
+        log('Fog', 'Client', label, 'Conectado ao gateway')
+      })
+      socket.on('data', (chunk: string) => {
+        pending += chunk
+        const lines = pending.split('\n')
+        pending = lines.pop() ?? ''
+        for (const line of lines) this.handleRecord(label, line)
+      })
+      socket.on('error', (error) => {
+        if (!connected) status.failed(error)
+      })
+      socket.on('close', () => {
+        if (connected)
+          logError('Fog', 'Client', label, 'Conexão com o gateway perdida; reconectando a cada 2 s')
+        setTimeout(connect, 2_000)
+      })
+    }
+    connect()
   }
 
   private handleRecord(gateway: string, line: string): void {
@@ -56,12 +73,16 @@ export class FogClient {
       value = undefined
     }
     if (!isRecord(value)) {
-      logError('Fog', 'Client', gateway, 'Registro inválido')
+      logError('Fog', 'Client', gateway, `Registro inválido ignorado: ${line.slice(0, 120)}`)
       return
     }
     void this.analyze(gateway, value)
   }
 
+  /**
+   * Analisa uma média e registra uma linha com o resultado, por exemplo:
+   * `Talhão 127.0.0.1:5002 · #14 humidity = 27.3% · ANOMALIA humidity abaixo de 30 · irrigation:on`
+   */
   private async analyze(gateway: string, record: AverageRecord): Promise<void> {
     const plot = record.plot_address
     let result: Awaited<ReturnType<typeof check>>
@@ -71,22 +92,19 @@ export class FogClient {
         metric: record.metric,
         value: record.value,
       })
+      this.anomalyStatus.succeeded()
     } catch (error) {
-      logError('Fog', 'Client', gateway, `Talhão ${plot}: ${error}`)
+      this.anomalyStatus.failed(error)
       return
     }
 
-    if (result.anomalous) {
-      log(
-        'Fog',
-        'Client',
-        gateway,
-        `Talhão ${plot}: ${result.reason} (média ${record.value}${record.unit})`,
-      )
-    }
-    for (const action of result.actions) {
-      log('Fog', 'Client', gateway, `Talhão ${plot}: atuador ${action}`)
-    }
+    const parts = [
+      `Talhão ${plot}`,
+      `#${record.id} ${record.metric} = ${record.value}${record.unit}`,
+      result.anomalous ? `ANOMALIA ${result.reason}` : 'normal',
+      ...result.actions,
+    ]
+    log('Fog', 'Client', gateway, parts.join(' · '))
 
     await this.publish(gateway, record, result)
   }
@@ -97,28 +115,24 @@ export class FogClient {
     result: Awaited<ReturnType<typeof check>>,
   ): Promise<void> {
     const plot = record.plot_address
-    try {
-      await this.publisher.publishAverage({
+    await this.publisher.publishAverage({
+      gateway,
+      plot_address: plot,
+      metric: record.metric,
+      value: record.value,
+      unit: record.unit,
+      sample_count: record.sample_count,
+      calculated_at: record.calculated_at,
+      anomalous: result.anomalous,
+      reason: result.anomalous ? result.reason : '',
+    })
+    for (const action of result.actions) {
+      await this.publisher.publishActuator({
         gateway,
         plot_address: plot,
-        metric: record.metric,
-        value: record.value,
-        unit: record.unit,
-        sample_count: record.sample_count,
-        calculated_at: record.calculated_at,
-        anomalous: result.anomalous,
-        reason: result.anomalous ? result.reason : '',
+        action,
+        occurred_at: new Date().toISOString(),
       })
-      for (const action of result.actions) {
-        await this.publisher.publishActuator({
-          gateway,
-          plot_address: plot,
-          action,
-          occurred_at: new Date().toISOString(),
-        })
-      }
-    } catch (error) {
-      logError('Fog', 'Client', gateway, `Talhão ${plot}: falha ao publicar no Kafka: ${error}`)
     }
   }
 }

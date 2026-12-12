@@ -197,8 +197,10 @@ Os logs seguem `[Módulo::Client|Server][endereço] Mensagem`. Cada processo esc
 [Gateway::Client][127.0.0.1:5002] Média #14 gravada: humidity = 27.3% (5 amostras)
 [AnomalyService::Server][0.0.0.0:4100] Talhão 127.0.0.1:5002: irrigation:on (humidity = 27.3)
 [ActuatorService::Server][0.0.0.0:4200] Talhão 127.0.0.1:5002: irrigation ligado
-[Fog::Client][127.0.0.1:8080] Talhão 127.0.0.1:5002: humidity abaixo de 30 (média 27.3%)
-[Fog::Client][127.0.0.1:8080] Talhão 127.0.0.1:5002: atuador irrigation:on
+[Fog::Client][127.0.0.1:8080] Talhão 127.0.0.1:5002 · #14 humidity = 27.3% · ANOMALIA humidity abaixo de 30 · irrigation:on
+[Fog::Client][127.0.0.1:8080] Talhão 127.0.0.1:5002 · #15 temperature = 24.1°C · normal
 ```
+
+A FOG escreve uma linha por média analisada: talhão, número da média no SQLite do gateway (o mesmo `#14` do log do gateway), grandeza e valor, resultado (`normal` ou `ANOMALIA` com o motivo) e as ações confirmadas, se houver. Quando o gateway, o serviço de anomalias ou o Kafka caem, a FOG registra a queda uma vez, com o efeito (por exemplo, eventos não publicados), e depois a volta, com quantas falhas ocorreram no período, em vez de repetir o erro a cada tentativa.
 
 Como na v1, o fluxo dos sensores usa JSON diretamente por evento `data` para manter o exemplo acadêmico simples; o fluxo contínuo gateway–FOG usa linhas para delimitar mensagens TCP corretamente.
