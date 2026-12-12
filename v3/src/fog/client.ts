@@ -113,17 +113,18 @@ export class FogClient {
     ]
     log('Fog', 'Client', gateway, parts.join(' · '))
 
-    await this.publish(gateway, record, result)
+    this.publish(gateway, record, result)
   }
 
-  private async publish(
+  /** Enfileira os eventos para a nuvem; nunca espera o Kafka (ver FogPublisher). */
+  private publish(
     gateway: string,
     record: AverageRecord,
     result: Awaited<ReturnType<typeof check>>,
-  ): Promise<void> {
+  ): void {
     const plot = record.plot_address
     // event_id: chave de deduplicação na nuvem (ver EventId em src/common/kafka.ts).
-    await this.publisher.publishAverage({
+    this.publisher.publishAverage({
       event_id: randomUUID(),
       gateway,
       plot_address: plot,
@@ -136,7 +137,7 @@ export class FogClient {
       reason: result.anomalous ? result.reason : '',
     })
     for (const action of result.actions) {
-      await this.publisher.publishActuator({
+      this.publisher.publishActuator({
         event_id: randomUUID(),
         gateway,
         plot_address: plot,

@@ -19,7 +19,7 @@ Fluxo:
 5. A FOG registra alertas e ações e publica no intermediário Kafka cada média (com `anomalous` e `reason`) e cada ação confirmada.
 6. Na nuvem, a ingestão assina o intermediário e grava os eventos no PostgreSQL; a API REST os expõe ao dashboard web e a clientes externos (como o app móvel).
 
-Os componentes da edge e da fog não dependem da nuvem: sem internet, alertas e atuadores continuam funcionando. Isso inclui o próprio Kafka: a FOG não espera o broker para conectar aos gateways e, enquanto ele estiver fora do ar, segue analisando e acionando, descartando (e contando no log) os eventos que iriam para a nuvem.
+Os componentes da edge e da fog não dependem da nuvem: sem internet, alertas e atuadores continuam funcionando. Isso inclui o próprio Kafka: a FOG não espera o broker para conectar aos gateways e, enquanto ele estiver fora do ar, segue analisando e acionando, e os eventos para a nuvem esperam numa fila em memória (até 10 000) que é enviada quando ele volta. A fila se perde se a FOG reiniciar; os motivos estão em `src/fog/publisher.ts`.
 
 ### Formas de comunicação
 
