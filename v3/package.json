@@ -6,7 +6,7 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && tsc -p dashboard",
     "start:plot": "node dist/plot/main.js",
     "start:gateway": "node dist/gateway/main.js",
     "start:average": "node dist/services/average/main.js",
@@ -15,9 +15,9 @@
     "start:fog": "node dist/fog/main.js",
     "start:ingest": "node dist/cloud/ingest/main.js",
     "start:api": "node dist/cloud/api/main.js",
-    "start:dashboard": "node dashboard/start.mjs",
     "db:generate": "drizzle-kit generate --config=drizzle.config.mjs",
-    "format": "prettier --write \"src/**/*.ts\""
+    "format": "prettier --write \"src/**/*.ts\" \"dashboard/**/*.{html,css,js}\"",
+    "format:check": "prettier --check \"src/**/*.ts\" \"dashboard/**/*.{html,css,js}\""
   },
   "repository": {
     "type": "git",

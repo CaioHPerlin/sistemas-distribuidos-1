@@ -43,7 +43,7 @@ Cada componente usa o mesmo nome na pasta, no script, na flag que aponta para el
 | FOG | `src/fog` | `start:fog` | — | `Fog` |
 | Ingestão da nuvem | `src/cloud/ingest` | `start:ingest` | `--database-url`, `--kafka` | `Ingest` |
 | API REST | `src/cloud/api` | `start:api` | `--port`, `--database-url` | `Api` |
-| Dashboard Web | `dashboard/` | `start:dashboard` | `--port`, `--api` | — |
+| Dashboard Web | `dashboard/` | servido por `start:api` | — | — |
 
 ## Executar localmente
 
@@ -58,15 +58,14 @@ npm run start:plot -- --port=5002
 npm run start:gateway -- --plots=5001,5002
 npm run start:fog -- --gateways=8080 --anomaly=4100 --kafka=9092
 npm run start:ingest -- --kafka=9092 --database-url=postgres://farm:farm@127.0.0.1:5432/farm
-npm run start:api -- --port=3000 --database-url=postgres://farm:farm@127.0.0.1:5432/farm
-npm run start:dashboard -- --port=4321 --api=3000
+npm run start:api -- --database-url=postgres://farm:farm@127.0.0.1:5432/farm
 ```
 
 O `--` separa as flags do componente das flags do npm. O Kafka e o PostgreSQL precisam estar no ar antes (veja "Intermediário Kafka e nuvem"); FOG, ingestão e API tentam reconectar a cada 2 s enquanto o broker ou o banco não subirem.
 
 O gateway tenta reconectar a talhões que ainda não subiram. Outro gateway pode usar `--plots=5003 --port=8081`; inclua `8081` em `--gateways=8080,8081` na FOG. Endereços sem host usam `127.0.0.1`.
 
-Para testar o desenho completo com Docker Compose, execute `bash e2e/run.sh` dentro de `v3/`. O teste sobe 16 containers isolados: seis talhões (três por gateway), dois gateways, a FOG, os serviços de médias, anomalias e atuadores, o broker Kafka, o PostgreSQL, a ingestão e a API REST. Confirma que cada SQLite contém apenas os três talhões do respectivo gateway, que a FOG registra seis alertas com gateway e talhão corretos, que o serviço de atuadores liga a ventilação dos seis talhões e que a ingestão grava no PostgreSQL, via Kafka, as médias anômalas e os acionamentos dos seis talhões (conferido por consultas SQL e pelos endpoints da API REST). Os containers e a rede são removidos ao terminar.
+Para testar o desenho completo com Docker Compose, execute `bash e2e/run.sh` dentro de `v3/`. O teste sobe 16 containers isolados: seis talhões (três por gateway), dois gateways, a FOG, os serviços de médias, anomalias e atuadores, o broker Kafka, o PostgreSQL, a ingestão e a API REST (com o dashboard). Confirma que cada SQLite contém apenas os três talhões do respectivo gateway, que a FOG registra seis alertas com gateway e talhão corretos, que o serviço de atuadores liga a ventilação dos seis talhões e que a ingestão grava no PostgreSQL, via Kafka, as médias anômalas e os acionamentos dos seis talhões (conferido por consultas SQL, pelos endpoints da API REST e pela página do dashboard). Os containers e a rede são removidos ao terminar.
 
 Só `--plots` é obrigatório; as demais opções têm padrão: `--average=4000`, `--port=8080`, `--window-ms=5000` e `--publish-ms=5000`. `--window-ms` define quantos milissegundos anteriores a cada cálculo contam para a média; `--publish-ms` define a cadência do cálculo e da gravação. O servidor do gateway transmite novos registros do SQLite à FOG nessa mesma cadência. Uma janela sem leituras não gera registro. Janelas se sobrepõem quando `window-ms` é maior que `publish-ms`.
 
@@ -105,7 +104,7 @@ A FOG preserva `plot_address` do registro do gateway enquanto aguarda a resposta
 ## Intermediário Kafka e nuvem
 
 ```text
-FOG --publica--> Kafka (tópicos "averages" e "actuators") --assinatura--> ingestão da nuvem --grava--> PostgreSQL --> API REST (Fastify) --> Dashboard Web (Astro)
+FOG --publica--> Kafka (tópicos "averages" e "actuators") --assinatura--> ingestão da nuvem --grava--> PostgreSQL --> API REST (Fastify) --> Dashboard Web
 ```
 
 - **Biblioteca**: [`@kafkats/client`](https://www.npmjs.com/package/@kafkats/client), cliente Kafka em TypeScript puro.
@@ -131,7 +130,7 @@ FOG --publica--> Kafka (tópicos "averages" e "actuators") --assinatura--> inges
 Com PostgreSQL, Kafka e `start:ingest` ativos:
 
 ```bash
-# Subir todo o fluxo (edge, fog, kafka, postgres, ingest, api e dashboard) com Docker Compose:
+# Subir todo o fluxo (edge, fog, kafka, postgres, ingestão e API com dashboard) com Docker Compose:
 docker compose up --build
 
 # Ou subir apenas Kafka (9092) e PostgreSQL (5432) para rodar os serviços localmente:
@@ -140,17 +139,18 @@ docker compose up -d kafka postgres
 # Em rede (outros PCs do lab conectando neste Kafka):
 KAFKA_ADVERTISED_HOST=<IP-DESTA-MAQUINA> docker compose up -d kafka postgres
 
-# Rodando os componentes da nuvem localmente, após compilar v3/ e instalar as dependências do dashboard:
-npm --prefix dashboard install
+# Rodando os componentes da nuvem localmente, após compilar v3/:
 npm run start:ingest -- --kafka=127.0.0.1:9092 --database-url=postgres://farm:farm@127.0.0.1:5432/farm
-npm run start:api -- --port=3000 --database-url=postgres://farm:farm@127.0.0.1:5432/farm
-npm run start:dashboard -- --port=4321 --api=3000
+npm run start:api -- --database-url=postgres://farm:farm@127.0.0.1:5432/farm
 ```
 
-Com `pnpm`, também é possível executar diretamente sem `--` (por exemplo `pnpm --dir dashboard install` e `npm run start:dashboard -- --port=4321 --api=3000`). No Docker Compose (`compose.yaml`), a API fica disponível em `http://localhost:3000` e o dashboard em `http://localhost:4321`.
+O dashboard é servido pela própria API, em `http://localhost:3000` (local ou no Docker Compose). São três arquivos estáticos em `dashboard/` (`index.html`, `app.js` e `style.css`), sem dependências nem build próprios: o `npm run build` só confere os tipos de `app.js` (JavaScript com JSDoc, via `dashboard/tsconfig.json`) e o `npm run format:check` confere a formatação, ambos também no CI.
+
+A página é uma tabela com tudo o que chegou à nuvem, atualizada a cada 5 s e paginada de 100 em 100. O seletor "Exibir" alterna entre médias, acionamentos e o estado atual dos atuadores; os filtros escolhem talhão (agrupado por gateway), grandeza e só anomalias. Médias anômalas aparecem destacadas, com o motivo. A seção "Gráficos", fechada por padrão, mostra as últimas 60 médias de cada grandeza do talhão escolhido, com os pontos anômalos em vermelho.
 
 ### Endpoints da API
 
+- `GET /` — dashboard web.
 - `GET /health` — status da API e conexão com o PostgreSQL.
 - `GET /api/summary` — contadores gerais (talhões distintos por gateway, gateways, médias, anomalias, atuadores ligados).
 - `GET /api/plots` e `GET /api/plots/:gateway/:plotAddress` — últimas métricas e estado atual dos atuadores por talhão. Um talhão é identificado pelo gateway e pelo endereço, pois gateways diferentes podem ter talhões no mesmo endereço.

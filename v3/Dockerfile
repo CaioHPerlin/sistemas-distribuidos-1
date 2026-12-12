@@ -8,4 +8,5 @@ COPY tsconfig.json ./
 COPY proto ./proto
 COPY drizzle ./drizzle
 COPY src ./src
+COPY dashboard ./dashboard
 RUN npm run build

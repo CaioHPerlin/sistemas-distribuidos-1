@@ -8,7 +8,7 @@ O repositório passa a reunir versões independentes do projeto para acompanhar 
 | --- | --- | --- |
 | [`v1/`](v1/README.md) | Preservar a implementação de referência com sockets TCP e JSON. | Contém o projeto existente antes da reorganização. |
 | [`v2/`](v2/README.md) | Demonstrar o fluxo talhões → gateways → FOG. | Médias e anomalias usam gRPC/Protobuf; a FOG identifica o talhão que gerou cada alerta. |
-| [`v3/`](v3/README.md) | Fechar o ciclo edge → fog → cloud. | Atuadores reagem às anomalias segundo as regras do serviço de anomalias; a FOG publica anomalias e acionamentos num intermediário Kafka consumido pela nuvem (ingestão, persistência, APIs, dashboard web e app). |
+| [`v3/`](v3/README.md) | Fechar o ciclo edge → fog → cloud. | Atuadores reagem às anomalias segundo as regras do serviço de anomalias; a FOG publica anomalias e acionamentos num intermediário Kafka consumido pela nuvem (ingestão, persistência, API REST e dashboard web; app móvel planejado). |
 
 Cada versão possui seu próprio código-fonte, `package.json`, arquivos de lock, configuração TypeScript, `.gitignore`, configuração de formatação e README com instruções de execução. O histórico Git permanece único, na raiz do repositório.
 

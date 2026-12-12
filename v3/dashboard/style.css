@@ -1,0 +1,155 @@
+:root {
+  color-scheme: light dark;
+  --fg: #1f2328;
+  --muted: #656d76;
+  --border: #d0d7de;
+  --bg: #ffffff;
+  --head: #f6f8fa;
+  --bad: #cf222e;
+  --bad-bg: #ffebe9;
+  --line: #0969da;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #e6edf3;
+    --muted: #8d96a0;
+    --border: #30363d;
+    --bg: #0d1117;
+    --head: #161b22;
+    --bad: #ff7b72;
+    --bad-bg: #3d1214;
+    --line: #4493f8;
+  }
+}
+
+body {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 16px;
+  font:
+    14px/1.4 system-ui,
+    sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+
+h1 {
+  margin: 0;
+  font-size: 20px;
+}
+
+header p {
+  margin: 4px 0;
+  color: var(--muted);
+}
+
+#status.error {
+  color: var(--bad);
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+  margin: 16px 0;
+}
+
+select,
+button {
+  font: inherit;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+th,
+td {
+  padding: 4px 8px;
+  text-align: left;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--border);
+}
+
+th {
+  background: var(--head);
+}
+
+.num {
+  text-align: right;
+}
+
+tr.anomalous {
+  background: var(--bad-bg);
+}
+
+tr.anomalous td:last-child {
+  color: var(--bad);
+}
+
+td.empty {
+  padding: 16px 8px;
+  color: var(--muted);
+}
+
+.pager {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: flex-end;
+  margin: 8px 0;
+}
+
+details {
+  margin: 0 0 16px;
+}
+
+summary {
+  cursor: pointer;
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 16px;
+  margin-top: 8px;
+  color: var(--muted);
+}
+
+figure {
+  margin: 0;
+}
+
+figcaption {
+  margin-bottom: 4px;
+}
+
+svg {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+}
+
+svg text {
+  font-size: 11px;
+  fill: var(--muted);
+}
+
+svg polyline {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+svg circle {
+  fill: var(--bad);
+}

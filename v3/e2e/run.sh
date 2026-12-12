@@ -47,6 +47,8 @@ for attempt in {1..45}; do
           if (!res.ok) throw new Error(`${path} -> ${res.status}`);
           return res.json();
         };
+        const page = await fetch("http://127.0.0.1:3000/");
+        const dashboardOk = page.ok && (await page.text()).includes("<table");
         const health = await get("/health");
         const summary = await get("/api/summary");
         const plots = await get("/api/plots");
@@ -56,6 +58,7 @@ for attempt in {1..45}; do
         const expected = "plot-a1:5001,plot-a2:5002,plot-a3:5003,plot-b1:5001,plot-b2:5002,plot-b3:5003";
         const ventOn = actuators.filter((a) => a.device === "ventilation" && a.state === "on").length;
         if (
+          dashboardOk &&
           health.status === "ok" &&
           health.database === "connected" &&
           summary.totalPlots === 6 &&
@@ -70,7 +73,7 @@ for attempt in {1..45}; do
         }
       ' 2>/dev/null || true)"
       if [[ "$api_ok" == 'API_OK' ]]; then
-        echo 'E2E OK: seis talhões nos SQLite corretos, seis alertas na FOG, seis ventilações ligadas, médias anômalas e acionamentos persistidos no PostgreSQL e expostos pela API REST'
+        echo 'E2E OK: seis talhões nos SQLite corretos, seis alertas na FOG, seis ventilações ligadas, médias anômalas e acionamentos persistidos no PostgreSQL e expostos pela API REST e pelo dashboard'
         exit 0
       fi
     fi

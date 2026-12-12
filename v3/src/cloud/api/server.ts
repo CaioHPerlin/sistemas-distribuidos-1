@@ -1,5 +1,6 @@
 import cors from '@fastify/cors'
 import Fastify, { type FastifyInstance } from 'fastify'
+import { registerDashboard } from './dashboard.js'
 import type { ApiDatabase } from './database.js'
 
 export interface ApiServerOptions {
@@ -102,6 +103,8 @@ export async function createApiServer(
     const message = error instanceof Error ? error.message : 'Erro interno do servidor'
     return reply.code(500).send({ error: message })
   })
+
+  registerDashboard(app)
 
   app.get('/health', async (_request, reply) => {
     const timestamp = new Date().toISOString()

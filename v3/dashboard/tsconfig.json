@@ -1,3 +1,17 @@
 {
-  "extends": "astro/tsconfigs/strict"
+  // Só confere os tipos do dashboard (JavaScript com JSDoc); não gera arquivos.
+  "compilerOptions": {
+    "allowJs": true,
+    "checkJs": true,
+    "noEmit": true,
+    "strict": true,
+    "target": "es2022",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "moduleDetection": "force",
+    "lib": ["es2022", "dom"],
+    "types": [],
+    "skipLibCheck": true
+  },
+  "include": ["app.js"]
 }

@@ -115,12 +115,6 @@ services:
       ingest:
         condition: service_started
 
-  dashboard:
-    build: ./dashboard
-    ports:
-      - "4321:80"
-    depends_on: [api]
-
   fog:
     build: .
     command:
